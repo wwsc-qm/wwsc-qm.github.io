@@ -3,8 +3,8 @@
  * Network first: when there is signal the phone always gets the latest version.
  * Calls to the Google Sheet are not touched here.
  */
-const CACHE = 'wwsc-qm-v17';
-const FILES = ['./', './index.html', './loader.js', './app.js', './rules.js', './config.js', './jsQR.js', './qrcode.min.js', './xlsx.mini.min.js', './manifest.webmanifest'];
+const CACHE = 'wwsc-qm-v29';
+const FILES = ['./', './index.html', './loader.js', './app.js', './rules.js', './config.js', './jsQR.js', './qrcode.min.js', './xlsx.mini.min.js', './manifest.webmanifest', './logo-32.png', './logo-64.png', './logo-192.png', './logo-512.png', './icon-maskable-512.png', './apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));

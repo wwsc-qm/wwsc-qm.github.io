@@ -11,13 +11,18 @@
 <title>WWSC QM</title>
 <style id="page-size"></style>
 <link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="32x32" href="logo-32.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="WWSC QM">
 <style>
   :root{--ink:#1d2a33;--muted:#5d6b75;--line:#d9e0e5;--bg:#f2f5f7;--card:#fff;--accent:#0f6e8c;--ok:#1f8a4c;--flag:#c98a00;--bad:#c0392b;--rep:#4a6fa5;--yellow:#f5d33b}
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;height:100%}
   body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:var(--bg);font-size:16px}
   header{position:sticky;top:0;z-index:5;background:var(--ink);color:#fff;padding:10px 14px;padding-top:max(10px,env(safe-area-inset-top));display:flex;align-items:center;gap:10px}
-  header h1{font-size:17px;margin:0;font-weight:700;flex:1}
+  header h1{font-size:17px;margin:0;font-weight:700;flex:1;display:flex;align-items:center;gap:9px}
+  .hlogo{width:30px;height:30px;border-radius:50%;box-shadow:0 0 0 1.5px #ffffff66;flex:none}
+  .loginlogo{text-align:center;margin:10px 0 14px}.loginlogo img{width:96px;height:96px;border-radius:50%}.loginlogo div{margin-top:6px;font-weight:700;color:var(--muted);letter-spacing:.5px}
   .sync{font-size:12px;padding:4px 9px;border-radius:12px;background:#ffffff1f;white-space:nowrap}
   .sync.wait{background:var(--yellow);color:var(--ink);font-weight:700}
   .sync.off{background:#c0392b;color:#fff}
@@ -149,7 +154,8 @@
   .avatar{width:54px;height:54px;border-radius:50%;background:#fff;color:var(--accent);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:20px;border:3px solid #ffffff66;flex:none}
   .hband .nm{font-size:20px;font-weight:800}
   .rolechip{display:inline-block;background:#fff;color:var(--accent);border-radius:12px;padding:1px 9px;font-size:12px;font-weight:700;margin-left:6px;vertical-align:2px}
-  .hband .sub2{color:#d6e6ec;font-size:13px;margin-top:2px}
+  .hband .sub2{color:#d6e6ec;font-size:13px;margin-top:2px;display:flex;align-items:center;gap:6px}
+  .slogo{width:18px;height:18px;border-radius:50%;box-shadow:0 0 0 1px #ffffff66}
   .hband .icons{margin-left:auto;display:flex;gap:6px}
   .hband .icons button{background:transparent;border:0;color:#fff;padding:6px;position:relative;cursor:pointer}
   .hband .icons .n{position:absolute;top:0;right:0;background:var(--yellow);color:var(--ink);border-radius:9px;font-size:10px;font-weight:800;padding:0 4px;min-width:16px;text-align:center}
@@ -296,6 +302,13 @@
   .stka.S .anm{margin-top:1mm;max-height:8.4mm}
   .stka.S .wl{margin-top:0.8mm}.stka.S .wl i{height:3.8mm}
   .stka.S .adp{font-size:2mm}
+  /* T: for 3 × 5 cm hang tags. 38 mm long leaves the tag's string hole clear. */
+  .stka.T{width:29mm;height:38mm;padding:1.6mm 1.5mm 1.2mm}
+  .stka.T .ttl{font-size:2.4mm!important}
+  .stka.T .qr{width:17mm;height:17mm;margin-top:0.8mm}
+  .stka.T .cd{font-size:3mm;margin-top:0.6mm}
+  .stka.T .anm{margin-top:0.7mm;max-height:6mm}
+  .stka.T .wl{margin-top:0.6mm}.stka.T .wl i{height:3mm}
   .stka.M{width:29mm;height:62mm;padding:2.5mm 1.8mm 2mm}
   .stka.M .qr{width:22mm;height:22mm;margin-top:1.5mm}
   .stka.M .cd{font-size:3.6mm;margin-top:1.2mm}
@@ -341,6 +354,55 @@
   .asrow .nm2{font-weight:600}
   .asrow .cond{font-size:12px;font-weight:700}
   .asrow .cond.bad{color:var(--bad)}
+  .asrow .cond.out{color:#b35c00}
+  .list li.lnrow{display:block;padding:10px 12px}
+  .jobs{display:grid;gap:10px}
+  .jobs button{display:flex;align-items:center;gap:14px;text-align:left;background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px 16px;cursor:pointer;font:inherit;color:inherit}
+  .jobs button:active{background:var(--bg)}
+  .jobs .ji{width:46px;height:46px;border-radius:12px;flex:none;display:flex;align-items:center;justify-content:center;color:#fff}
+  .jobs .ji svg{width:26px;height:26px;stroke:#fff}
+  .jobs b{display:block;font-size:17px}
+  .jobs .sub{display:block;margin-top:2px}
+  .jobs .tagq{margin-left:auto;font-size:12px;color:var(--muted);flex:none}
+  .lntabs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:0 0 12px;background:#e6ebee;padding:4px;border-radius:14px}
+  .lntabs button{border:0;background:none;border-radius:10px;padding:12px 4px;font-size:16px;font-weight:700;color:#3c4a52;cursor:pointer}
+  .lntabs button.on{background:#fff;color:var(--ink,#1b2830);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+  #lnRetN:not(:empty){margin-left:6px;font-size:12px;background:var(--bad);color:#fff;border-radius:8px;padding:1px 6px}
+  .list li.lnpick{display:flex;gap:8px;align-items:center;padding:10px 12px;cursor:pointer}
+  .list li.lnpick .grow{min-width:0}
+  .list li.lnpick .ck{width:24px;height:24px;border:2px solid #b9c4cb;border-radius:6px;flex:none;display:flex;align-items:center;justify-content:center;font-weight:800;color:#fff;font-size:15px}
+  .list li.lnpick.on{background:#eaf3f8}
+  .list li.lnpick.on .ck{background:#0f6e8c;border-color:#0f6e8c}
+  .list li.lnpick.none{opacity:.55}
+  .list li.lnsel{display:flex;gap:8px;align-items:center;padding:8px 0}
+  .list li.lnsel input{width:64px;flex:none;padding:8px}
+  .lnbar{position:sticky;bottom:calc(84px + env(safe-area-inset-bottom));display:flex;gap:8px;align-items:center;background:#1e2a33;color:#fff;padding:10px 12px;border-radius:14px;margin-top:10px;box-shadow:0 4px 14px rgba(0,0,0,.25);font-weight:700}
+  .asfacts{display:grid;grid-template-columns:1fr 1fr;gap:8px 12px;margin-top:10px}
+  .asfacts div{font-size:15px}.asfacts small{display:block;font-size:12px;color:var(--muted)}
+  .asstat{margin-top:12px;padding:10px 12px;border-radius:10px;background:#eaf6ee;font-size:14px}
+  .asstat.out{background:#fff4e5}.asstat.over{background:#fdecea}
+  .asstat .who{margin-top:4px;color:#3c4a52}
+  .asacts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+  .rpt{width:100%;border-collapse:collapse;font-size:14px}
+  .rpt th{font-size:12px;color:var(--muted);text-align:right;font-weight:600;padding:6px 4px;border-bottom:1px solid var(--line)}
+  .rpt th:first-child,.rpt td:first-child{text-align:left}
+  .rpt td{text-align:right;padding:8px 4px;border-bottom:1px solid var(--line);vertical-align:top}
+  .rpt td.left{font-weight:800}.rpt td.left.bad{color:var(--bad)}
+  .rpt .who{font-size:12px;color:var(--muted);margin-top:2px}
+  .rtot{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:10px 0}
+  .rtot div{background:var(--bg);border-radius:10px;padding:8px;text-align:center;font-size:12px;color:var(--muted)}
+  .rtot b{display:block;font-size:20px;color:var(--ink,#1b2830)}
+  .lnrow .top{display:flex;gap:8px;align-items:flex-start}
+  .lnrow .top .grow{flex:1;min-width:0}
+  .lnrow .it{font-weight:700;font-size:16px}
+  .lnrow .wh{margin-top:3px;font-size:14px}
+  .lnrow .wh .k{color:var(--muted)}
+  .lnrow .due{margin-top:2px;font-size:13px;color:var(--muted)}
+  .lnrow.over .due{color:var(--bad);font-weight:700}
+  .lnrow .ret{margin-top:8px;padding:10px;border-radius:10px;background:var(--bg)}
+  .lnpill{display:inline-block;font-size:11px;font-weight:700;border-radius:6px;padding:1px 6px;background:#eef2f4;color:#3c4a52;margin-right:4px}
+  .lnpill.camp{background:#e4efff;color:#1d4f9a}
+  .btn.danger:not(.primary){color:var(--bad);border-color:#f0c4c0}
   .notag{font-size:12px;color:var(--muted);border:1px dashed var(--line);border-radius:6px;padding:1px 6px;white-space:nowrap}
   #print-area{display:none}
   @media print{
@@ -356,7 +418,7 @@
 </head>
 <body>
 <header>
-  <h1>WWSC QM</h1>
+  <h1><img src="logo-64.png" alt="WWSC" class="hlogo" width="30" height="30">QM</h1>
   <span class="sync hidden" id="sync"></span>
   <button id="meBtn" class="hidden"></button>
 </header>
@@ -369,6 +431,7 @@
 
   <!-- SIGN IN -->
   <section id="vLogin" class="hidden">
+    <div class="loginlogo"><img src="logo-192.png" alt="WWSC" width="96" height="96"><div>Quartermaster</div></div>
     <div class="card">
       <h2>Sign in</h2>
       <p class="muted" style="margin-top:-4px">Use the name and PIN your Admin gave you. You stay signed in on this phone for 30 days.</p>
@@ -419,8 +482,9 @@
       <textarea id="bfItems" placeholder="20 life jackets&#10;5 helmets&#10;1 throw rope"></textarea>
       <div class="row">
         <div><label class="f" for="bfPieces">How many pieces?</label><input id="bfPieces" type="number" min="1" value="1"><small class="muted">Items or bags tied together as one</small></div>
-        <div><label class="f" for="bfSize">Size</label><select id="bfSize"><option value="S">S · one person, one hand</option><option value="M" selected>M · one person, two hands</option><option value="L">L · needs two people</option><option value="XL">XL · bigger than a table top</option></select></div>
       </div>
+      <label class="f" for="bfSize">Size, by the blue security tote box</label><select id="bfSize"><option value="S">S · up to 52 × 34 × 31 cm</option><option value="M" selected>M · up to 59 × 39 × 36 cm</option><option value="L">L · up to 66 × 45 × 40 cm</option><option value="XL">XL · bigger than 66 × 45 × 40 cm</option></select>
+      <p class="muted" style="margin:4px 0 0;font-size:13px">Outside size, length × width × height: it fits in the tote, or is no bigger than it.</p>
       <div class="row">
         <div><label class="f" for="bfTo">Going to</label><select id="bfTo"></select></div>
         <div><label class="f" for="bfZone">Zone at camp</label><select id="bfZone"></select></div>
@@ -483,8 +547,9 @@
         <label class="f" for="dvItems">What is it / what's inside</label><textarea id="dvItems" placeholder="e.g. 12 bamboo poles, 3 m"></textarea>
         <div class="row">
           <div><label class="f" for="dvPieces">Pieces</label><input id="dvPieces" type="number" min="1"></div>
-          <div><label class="f" for="dvSize">Size</label><select id="dvSize"><option>S</option><option>M</option><option>L</option><option>XL</option></select></div>
         </div>
+        <label class="f" for="dvSize">Size, by the blue security tote box</label><select id="dvSize"><option value="S">S · up to 52 × 34 × 31 cm</option><option value="M">M · up to 59 × 39 × 36 cm</option><option value="L">L · up to 66 × 45 × 40 cm</option><option value="XL">XL · bigger than 66 × 45 × 40 cm</option></select>
+        <p class="muted" style="margin:4px 0 0;font-size:13px">Outside size, length × width × height: it fits in the tote, or is no bigger than it.</p>
         <div class="row">
           <div><label class="f" for="dvTo">Going to</label><select id="dvTo"></select></div>
           <div><label class="f" for="dvZone">Zone</label><select id="dvZone"></select></div>
@@ -531,24 +596,27 @@
 
   <!-- SET UP A SCANNING SESSION -->
   <section id="vSetup" class="hidden">
-    <div class="card" style="display:flex;align-items:center;gap:12px">
-      <div class="grow"><b>Just checking an item?</b><div class="sub">Scan a tag to see what it is and where it should go. Nothing is recorded.</div></div>
-      <button class="btn" id="lookBtn" style="flex:none">Look up</button>
+    <div id="scanJobs">
+      <h2 style="margin:0 0 10px">What are you scanning for?</h2>
+      <div class="jobs" id="jobList"></div>
     </div>
-    <div class="card">
-      <h2>1. Which lorry?</h2>
-      <div class="pick" id="tripPick"></div>
+    <div id="loadSetup" class="hidden">
+      <div class="row" style="align-items:center;margin-bottom:10px"><h2 class="grow" style="margin:0">Load / unload a lorry</h2><button class="btn sm" id="jobBack" style="flex:none">‹ Other jobs</button></div>
+      <div class="card">
+        <h2>1. Which lorry?</h2>
+        <div class="pick" id="tripPick"></div>
+      </div>
+      <div class="card" id="stopCard">
+        <h2>2. Where are you?</h2>
+        <div class="chips" id="stopPick"></div>
+      </div>
+      <div class="card" id="actCard">
+        <h2>3. Loading or unloading?</h2>
+        <div class="seg"><button data-act="Load" class="load">LOAD</button><button data-act="Unload" class="unload">UNLOAD</button></div>
+        <p class="muted" id="actHint" style="margin-bottom:0"></p>
+      </div>
+      <button class="btn primary big" id="goBtn">Start scanning</button>
     </div>
-    <div class="card" id="stopCard">
-      <h2>2. Where are you?</h2>
-      <div class="chips" id="stopPick"></div>
-    </div>
-    <div class="card" id="actCard">
-      <h2>3. Loading or unloading?</h2>
-      <div class="seg"><button data-act="Load" class="load">LOAD</button><button data-act="Unload" class="unload">UNLOAD</button></div>
-      <p class="muted" id="actHint" style="margin-bottom:0"></p>
-    </div>
-    <button class="btn primary big" id="goBtn">Start scanning</button>
   </section>
 
   <!-- SCAN -->
@@ -657,17 +725,24 @@
           <span class="muted grow" id="asCount"></span>
           <button class="btn sm" id="asPrintMany" disabled>Tag and print</button>
         </div>
-        <div class="row" style="margin-top:8px;align-items:center"><label class="f" for="asSizeR" style="margin:0;flex:none">Sticker size</label><select class="asSize" id="asSizeR" aria-label="Sticker size"><option value="S">Small 29 × 45 mm · DK-22210</option><option value="M">Standard 29 × 62 mm · DK-11209</option><option value="L">Large 50 × 65 mm · DK-22223</option></select>
+        <div class="row" style="margin-top:8px;align-items:center"><label class="f" for="asSizeR" style="margin:0;flex:none">Sticker size</label><select class="asSize" id="asSizeR" aria-label="Sticker size"><option value="T">Hang tag 29 × 38 mm · DK-22210</option><option value="S">Small 29 × 45 mm · DK-22210</option><option value="M">Standard 29 × 62 mm · DK-11209</option><option value="L">Large 50 × 65 mm · DK-22223</option></select>
         </div>
         <p class="muted asSizeHint" style="margin:4px 0 0;font-size:13px"></p>
       </div>
       <ul class="list card" id="asRows"></ul>
     </div>
 
+
     <div id="asEdit" class="hidden">
-      <div class="card">
-        <div class="row" style="align-items:center"><h2 class="grow" id="asEdTitle" style="margin:0">Item</h2><button class="btn sm" id="asBack">‹ Back</button></div>
-        <div id="asEdTag" style="margin-top:10px"></div>
+      <div class="row" style="align-items:center;margin-bottom:10px"><h2 class="grow" id="asEdTitle" style="margin:0">Item</h2><button class="btn sm" id="asBack" style="flex:none">‹ Back</button></div>
+      <div class="card" id="asInfoCard">
+        <div id="asInfo"></div>
+        <div id="asEdTag" style="margin-top:12px"></div>
+        <div class="asacts" id="asActs"></div>
+        <div id="asInfoMsg"></div>
+      </div>
+      <div class="card" id="asFormCard">
+        <div class="row hidden" id="asFormH" style="align-items:center;margin-bottom:4px"><h2 class="grow" style="margin:0">Edit details</h2><button class="btn sm asClose" style="flex:none">Close</button></div>
         <div id="asParts">
           <label class="f" for="asBase">What is it?</label><input id="asBase" maxlength="60" placeholder="e.g. Wood plank, Tarp, Walkie-talkie">
           <div class="row">
@@ -692,16 +767,17 @@
           <div id="asPhotoPrev" class="photo" style="width:64px;height:64px;border-radius:8px;overflow:hidden;flex:none;background:#eef2f4;display:flex;align-items:center;justify-content:center;font-size:11px;color:var(--muted)">No photo</div>
           <label class="btn sm" style="flex:none">Take photo<input id="asPhoto" type="file" accept="image/*" capture="environment" class="hidden"></label>
         </div>
-        <div class="row" style="margin-top:12px;align-items:center"><label class="f" for="asSizeE" style="margin:0;flex:none">Sticker size</label><select class="asSize" id="asSizeE" aria-label="Sticker size"><option value="S">Small 29 × 45 mm · DK-22210</option><option value="M">Standard 29 × 62 mm · DK-11209</option><option value="L">Large 50 × 65 mm · DK-22223</option></select></div>
+        <div class="row" style="margin-top:12px;align-items:center"><label class="f" for="asSizeE" style="margin:0;flex:none">Sticker size</label><select class="asSize" id="asSizeE" aria-label="Sticker size"><option value="T">Hang tag 29 × 38 mm · DK-22210</option><option value="S">Small 29 × 45 mm · DK-22210</option><option value="M">Standard 29 × 62 mm · DK-11209</option><option value="L">Large 50 × 65 mm · DK-22223</option></select></div>
         <p class="muted asSizeHint" style="margin:4px 0 0;font-size:13px"></p>
         <div id="asStkPrev" class="preview" style="display:flex;justify-content:center;margin-top:12px"></div>
         <button class="btn primary big" id="asSavePrint" style="margin-top:12px">Save and print sticker</button>
         <button class="btn big" id="asSave" style="margin-top:8px">Save</button>
         <div id="asMsg"></div>
         <p class="muted" id="asEdInfo"></p>
+        <button class="btn sm danger hidden" id="asDel" style="margin-top:6px">Delete this item</button>
       </div>
       <div class="card" id="asMoveCard">
-        <h2>Move to another place</h2>
+        <div class="row" style="align-items:center"><h2 class="grow" style="margin:0">Move to another place</h2><button class="btn sm asClose" style="flex:none">Close</button></div>
         <div class="row">
           <div><label class="f" for="asMvTo">To</label><select id="asMvTo"></select></div>
           <div id="asMvQtyBox"><label class="f" for="asMvQty">How many</label><input id="asMvQty" type="number" min="1"></div>
@@ -714,7 +790,7 @@
 
     <div id="asScan" class="hidden">
       <div class="card">
-        <p class="muted" id="asScanHint" style="margin-top:0">Scan an asset sticker to see the item, move it, or link a blank sticker to an item.</p>
+        <p class="muted" id="asScanHint" style="margin-top:0">Scan an asset sticker to see or move the item, or link a blank sticker to an item.</p>
         <div class="camsm" id="asCamBox"><video id="video3" playsinline muted></video><div class="camMsg hidden" id="camMsg3" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#fff;text-align:center;padding:12px"></div></div>
         <div class="row" style="margin-top:8px"><input id="asCode" placeholder="Or type a code, e.g. QM-0012" autocapitalize="characters"><button class="btn" id="asCodeGo" style="flex:none">Go</button></div>
         <button class="btn" id="asCamBtn" style="margin-top:8px">Start camera</button>
@@ -742,12 +818,77 @@
           <div><label class="f" for="asBDept">Department</label><select id="asBDept"></select></div>
           <div><label class="f" for="asBQty">How many</label><input id="asBQty" type="number" min="1" max="100" value="10"></div>
         </div>
-        <label class="f" for="asSizeB">Sticker size</label><select class="asSize" id="asSizeB" aria-label="Sticker size"><option value="S">Small 29 × 45 mm · DK-22210</option><option value="M">Standard 29 × 62 mm · DK-11209</option><option value="L">Large 50 × 65 mm · DK-22223</option></select>
+        <label class="f" for="asSizeB">Sticker size</label><select class="asSize" id="asSizeB" aria-label="Sticker size"><option value="T">Hang tag 29 × 38 mm · DK-22210</option><option value="S">Small 29 × 45 mm · DK-22210</option><option value="M">Standard 29 × 62 mm · DK-11209</option><option value="L">Large 50 × 65 mm · DK-22223</option></select>
         <p class="muted asSizeHint" style="margin:4px 0 0;font-size:13px"></p>
         <button class="btn primary big" id="asBBtn" style="margin-top:10px">Set aside and print</button>
         <div id="asBMsg"></div>
-        <p class="muted">Paper size in the print window: <b>Small</b> 29 × 45 mm and <b>Standard</b> 29 × 62 mm on the 29 mm roll (DK-22210) or DK-11209 labels; <b>Large</b> 50 × 65 mm on the 50 mm roll. Scale 100%.</p>
+        <p class="muted">Paper size in the print window: <b>Hang tag</b> 29 × 38 mm, <b>Small</b> 29 × 45 mm and <b>Standard</b> 29 × 62 mm on the 29 mm roll (DK-22210) or DK-11209 labels; <b>Large</b> 50 × 65 mm on the 50 mm roll. Scale 100%.</p>
       </div>
+    </div>
+  </section>
+
+  <!-- LEND & RETURN (QM team): lending to a person or another camp. Not the bag-drop Check-in. -->
+  <section id="vLend" class="hidden">
+    <h2 style="margin:0 0 10px">Lend &amp; Return</h2>
+    <div id="lnErr"></div>
+    <div class="lntabs" id="lnTabs"><button data-p="out">Lend out</button><button data-p="ret">Return<span id="lnRetN"></span></button><button data-p="rep">Report</button></div>
+
+    <div id="lnOut" class="hidden">
+      <div id="lnPick">
+        <div class="card">
+          <div class="camsm hidden" id="lnCamBox"><video id="video4" playsinline muted></video><div class="camMsg hidden" id="camMsg4" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#fff;text-align:center;padding:12px"></div></div>
+          <div class="row"><input id="lnQ" placeholder="Search a name or code" autocomplete="off"><button class="btn" id="lnCam" style="flex:none">Scan</button></div>
+          <div class="row" style="margin-top:8px">
+            <select id="lnFD" aria-label="Department"><option value="">All departments</option></select>
+            <select id="lnFL" aria-label="Place"><option value="">All places</option></select>
+          </div>
+          <button class="btn sm" id="lnAdhoc" style="margin-top:8px">+ Something not in the register</button>
+        </div>
+        <p class="muted" id="lnCount" style="margin:0 4px 6px;font-size:13px"></p>
+        <ul class="list card" id="lnFound"></ul>
+        <div class="lnbar hidden" id="lnBar"><span class="grow" id="lnBarN"></span><button class="btn sm" id="lnBarX" style="flex:none">Clear</button><button class="btn primary" id="lnNext" style="flex:none">Next ›</button></div>
+      </div>
+      <div id="lnForm" class="card hidden">
+        <div style="padding:10px 12px;border-radius:10px;background:var(--bg)"><div class="row" style="align-items:center"><b class="grow" id="lnSelH" style="font-size:16px"></b><button class="btn sm" id="lnChange" style="flex:none">‹ Change items</button></div><div id="lnSel"></div></div>
+          <div id="lnItemBox"><label class="f" for="lnItem">What are they taking?</label><input id="lnItem" maxlength="60" placeholder="e.g. Ladder 2 m"></div>
+          <div id="lnToBox"><label class="f" for="lnTo">Going to</label><select id="lnTo"></select></div>
+          <div id="lnQtyBox"><label class="f" for="lnQty" id="lnQtyLbl">How many</label><input id="lnQty" type="number" min="1" value="1"></div>
+          <div id="lnWhoBox">
+            <div class="row">
+              <div><label class="f" for="lnWho">Name</label><input id="lnWho" maxlength="60" placeholder="Who is taking it" autocomplete="off"></div>
+              <div><label class="f" for="lnDept">Department (optional)</label><select id="lnDept"></select></div>
+            </div>
+          </div>
+          <label class="f" for="lnDue">Due back</label><select id="lnDue"></select>
+          <div class="hidden" id="lnDueAtBox"><label class="f" for="lnDueAt">Due at</label><input id="lnDueAt" type="datetime-local"></div>
+          <label class="f" for="lnNote">Note (optional)</label><input id="lnNote" maxlength="200" placeholder="e.g. For the night walk">
+          <button class="btn primary big" id="lnBtn" style="margin-top:10px">Lend out</button>
+          <div id="lnMsg"></div>
+      </div>
+    </div>
+
+    <div id="lnRet" class="hidden">
+      <div class="card">
+        <div class="camsm hidden" id="lnRCamBox"><video id="video5" playsinline muted></video><div class="camMsg hidden" id="camMsg5" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#fff;text-align:center;padding:12px"></div></div>
+        <div class="row"><input id="lnRQ" placeholder="Search an item, code or name" autocomplete="off"><button class="btn" id="lnRCam" style="flex:none">Scan</button></div>
+        <div class="row" style="margin-top:8px;align-items:center">
+          <select id="lnF" aria-label="Show"><option value="">Everything lent out</option><option value="over">Overdue</option><option value="Person">With people</option><option value="Camp">Lent to another camp</option></select>
+        </div>
+        <p class="muted" id="lnSum" style="margin:8px 0 0"></p>
+      </div>
+      <ul class="list card" id="lnRows"></ul>
+    </div>
+
+    <div id="lnRep" class="card hidden">
+      <div class="row">
+        <select id="lnRepP" aria-label="Period"><option value="1">Today</option><option value="3">Last 3 days</option><option value="7" selected>Last 7 days</option><option value="30">Last 30 days</option><option value="0">Everything</option></select>
+        <select id="lnRepG" aria-label="Group by"><option value="item">By item</option><option value="who">By person or camp</option></select>
+      </div>
+      <div class="rtot" id="lnRepTot"></div>
+      <label class="row" style="gap:8px;align-items:center;margin:0 0 6px;font-weight:400"><input type="checkbox" id="lnRepOpen" style="width:auto"> Only what is still to collect</label>
+      <div id="lnRepBody" style="overflow-x:auto"></div>
+      <button class="btn sm" id="lnRepCsv" style="margin-top:10px">Download as a spreadsheet (.csv)</button>
+      <p class="muted" style="font-size:13px;margin:6px 0 0">Every loan is also a row in the Asset_Loans tab of the Sheet.</p>
     </div>
   </section>
 
@@ -929,6 +1070,7 @@
       <button class="btn" data-go="report" id="mReport">Trip reports <span>›</span></button>
       <button class="btn" data-go="tags" id="mTags">Tags: create, print, register <span>›</span></button>
       <button class="btn" data-go="assets" id="mAssets">Assets: register, tag, move <span>›</span></button>
+      <button class="btn" data-go="lend" id="mLend">Lend &amp; Return <span>›</span></button>
       <button class="btn" data-go="settings" id="mSettings">Settings <span>›</span></button>
       <button class="btn" data-go="problems" id="mProb">Problems <span>›</span></button>
     </div>

@@ -182,13 +182,14 @@ async function signOut(note) {
 function go(v) {
   if (v !== 'login' && !S.auth) v = 'login';
   if (S.auth && S.auth.role === 'Department') v = 'dept';
-  if (v === 'scan') v = ready() ? 'scanning' : 'setup';
+  if (v === 'scan') { v = ready() && S.sel.action !== 'Look' ? 'scanning' : 'setup'; if (v === 'setup') S.scanJob = ''; }
   if (v === 'tags' && !canQM()) v = 'me';
   if (v === 'settings' && !(S.auth && S.auth.role === 'Admin')) v = 'me';
   if (v === 'assets' && !canQM()) v = 'me';
+  if (v === 'lend' && !canQM()) v = 'home';
   if (v === 'check' && !canQM()) v = 'home';
   S.view = v;
-  const map = { home: 'vHome', login: 'vLogin', setup: 'vSetup', scanning: 'vScan', trips: 'vTrips', report: 'vReport', problems: 'vProblems', me: 'vMe', dept: 'vDept', check: 'vCheck', tags: 'vTags', settings: 'vSettings', assets: 'vAssets' };
+  const map = { home: 'vHome', login: 'vLogin', setup: 'vSetup', scanning: 'vScan', trips: 'vTrips', report: 'vReport', problems: 'vProblems', me: 'vMe', dept: 'vDept', check: 'vCheck', tags: 'vTags', settings: 'vSettings', assets: 'vAssets', lend: 'vLend' };
   Object.keys(map).forEach(k => $(map[k]).classList.toggle('hidden', k !== v));
   const tab = v === 'setup' || v === 'scanning' ? 'scan' : ['home', 'check', 'trips'].indexOf(v) >= 0 ? v : 'me';
   document.querySelectorAll('nav.tabs button').forEach(b => b.classList.toggle('on', b.dataset.v === tab));
@@ -216,6 +217,7 @@ function renderAll() {
   const admin = signed && S.auth.role === 'Admin';
   $('mTags').classList.toggle('hidden', !canQM());
   $('mAssets').classList.toggle('hidden', !canQM());
+  $('mLend').classList.toggle('hidden', !canQM());
   $('mSettings').classList.toggle('hidden', !admin);
   $('mProb').innerHTML = 'Problems' + (S.problems.length ? ` <span class="badge">${S.problems.length}</span>` : '') + ' <span>›</span>';
   if (S.pub) $('deptEntry').classList.toggle('hidden', !S.pub.packingList);
@@ -261,7 +263,33 @@ function defaultAction(trip, stop) {
   if (trip.direction === 'Home') return kind === 'Storeroom' ? 'Unload' : 'Load';
   return kind === 'Camp site' ? 'Unload' : 'Load';
 }
+/** The Scan tab starts by asking what the scan is for. */
+const SCAN_JOBS = [
+  ['look', 'Look up an item', 'What a tag or sticker is, and where it goes. Nothing is recorded.', 'search', '#5d6b75', () => canScan()],
+  ['load', 'Load / unload a lorry', 'Pick the lorry and where you are, then scan each tag.', 'truck', '#e07a1f', () => canScan()],
+  ['drop', 'Bag drop check-in', 'Tag and check in a department\'s box at the counter.', 'check', '#0f6e8c', () => canQM() && packingOn()],
+  ['lend', 'Lend out', 'Scan asset stickers to lend them to a person or camp.', 'lend', '#1f7a6b', () => canQM()],
+  ['ret', 'Return', 'Scan asset stickers coming back.', 'ret', '#7a4fa0', () => canQM()]
+];
+function renderJobs() {
+  const jobs = SCAN_JOBS.filter(j => j[5]());
+  $('jobList').innerHTML = jobs.map(j => `<button data-job="${j[0]}"><span class="ji" style="background:${j[4]}">${ICON[j[3]]}</span><span><b>${esc(j[1])}</b><span class="sub">${esc(j[2])}</span></span></button>`).join('');
+  $('jobList').querySelectorAll('[data-job]').forEach(b => b.onclick = () => startJob(b.dataset.job));
+}
+function startJob(j) {
+  unlockAudio();
+  if (j === 'look') { S.sel = { trip: S.sel.trip, stop: '', action: 'Look', started: true }; save(); go('scanning'); return; }
+  if (j === 'load') { S.scanJob = 'load'; if (S.sel.action === 'Look') S.sel = { trip: S.sel.trip, stop: '', action: '' }; save(); renderSetup(); window.scrollTo(0, 0); return; }
+  if (j === 'drop') { openView('check'); return; }
+  if (j === 'lend') { openLend('out'); $('lnCam').onclick(); return; }
+  if (j === 'ret') { openLend('ret'); $('lnRCam').onclick(); }
+}
+$('jobBack').onclick = () => { S.scanJob = ''; renderSetup(); window.scrollTo(0, 0); };
+
 function renderSetup() {
+  const loadJob = S.scanJob === 'load';
+  $('scanJobs').classList.toggle('hidden', loadJob); $('loadSetup').classList.toggle('hidden', !loadJob);
+  if (!loadJob) { renderJobs(); return; }
   const open = Object.values(S.trips).filter(t => t.status === 'Open');
   $('tripPick').innerHTML = open.length ? open.map(t => `<button class="opt ${t.id === S.sel.trip ? 'on' : ''}" data-trip="${esc(t.id)}">
       <b>${esc(t.name)}</b>${t.lorry ? ' · ' + esc(t.lorry) : ''}<small>${esc(routeText(t))}${t.date ? ' · ' + esc(t.date) : ''}${t.time ? ' ' + esc(t.time) : ''}${t.direction === 'Home' ? ' · back home' : ''}</small></button>`).join('')
@@ -287,7 +315,7 @@ function renderSetup() {
 }
 document.querySelectorAll('#actCard [data-act]').forEach(b => b.onclick = () => { S.sel.action = b.dataset.act; save(); renderSetup(); });
 $('goBtn').onclick = () => { S.sel.started = true; save(); unlockAudio(); go('scanning'); };
-$('changeBtn').onclick = () => { S.sel.started = false; save(); go('setup'); };
+$('changeBtn').onclick = () => { S.scanJob = S.sel.action === 'Look' ? '' : 'load'; S.sel.started = false; save(); go('setup'); renderSetup(); };
 
 /* ---------- Scanning ---------- */
 
@@ -641,6 +669,7 @@ function openView(v) {
   if (v === 'tags') openTags();
   if (v === 'settings') loadSettings();
   if (v === 'assets') openAssets();
+  if (v === 'lend') openLend('out');
 }
 document.querySelectorAll('nav.tabs button').forEach(b => b.onclick = () => openView(b.dataset.v));
 document.querySelectorAll('#moreMenu [data-go]').forEach(b => b.onclick = () => openView(b.dataset.go));
@@ -1194,6 +1223,9 @@ const ICON = (() => {
     truck: s('<path d="M2 6h11v10H2zM13 9h4l4 4v3h-8z"/><circle cx="6" cy="18" r="2"/><circle cx="17" cy="18" r="2"/>'),
     report: s('<path d="M5 3h10l4 4v14H5z"/><path d="M9 17v-4M12 17v-7M15 17v-2"/>'),
     tag: s('<path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.5"/>'),
+    lend: s('<path d="M4 8h14l-3.5-3.5M20 16H6l3.5 3.5"/>'),
+    ret: s('<path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/>'),
+    search: s('<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>'),
     asset: s('<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 10h6M9 14h6M9 18h3"/>'),
     gear: s('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>'),
     alert: s('<path d="M12 3 2 20h20z"/><path d="M12 10v4M12 17h.01"/>'),
@@ -1249,6 +1281,7 @@ function renderHome() {
     ['Report', 'report', '#2f6fd1', 'report', true],
     ['Tags', 'tag', '#c99a00', 'tags', canQM()],
     ['Assets', 'asset', '#6b4f2a', 'assets', canQM()],
+    ['Lend & Return', 'lend', '#1f7a6b', 'lend', canQM()],
     ['Settings', 'gear', '#5d6b75', 'settings', admin],
     ['Problems', 'alert', '#c0392b', 'problems', true],
     ['Sync', 'sync', '#1f8a4c', 'sync', true]
@@ -1258,6 +1291,8 @@ function renderHome() {
   if (S.problems.length) attention.push(['alert', '#c0392b', `${S.problems.length} scan${S.problems.length > 1 ? 's' : ''} changed by the server`, 'Usually another phone scanned it first', 'problems']);
   if (canQM() && packingOn() && n('Rejected')) attention.push(['repack', '#c0392b', `${n('Rejected')} item${n('Rejected') > 1 ? 's' : ''} to repack`, 'Waiting for the department to fix and bring back', 'pk:rej']);
   if (canQM() && packingOn() && n('Waiting')) attention.push(['clock', '#c98a00', `${n('Waiting')} item${n('Waiting') > 1 ? 's' : ''} pre-filled, not checked in`, 'Departments still to come to the counter', 'pk:wait']);
+  const overdue = canQM() ? loans().filter(isOver).length : 0;
+  if (overdue) attention.push(['clock', '#c0392b', `${overdue} asset${overdue > 1 ? 's' : ''} overdue`, 'Lent out and past the due time', 'asout']);
   if (packingOn() && notLoaded && open.length) attention.push(['waiting', '#0f6e8c', `${notLoaded} checked-in item${notLoaded > 1 ? 's' : ''} not on a lorry yet`, 'See the packing list vs lorries', 'recon']);
 
   $('vHome').innerHTML = `
@@ -1265,7 +1300,7 @@ function renderHome() {
       <div class="top">
         <div class="avatar">${esc(a.name.slice(0, 2).toUpperCase())}</div>
         <div><div class="nm">${esc(a.name)}<span class="rolechip">${esc(a.role)}</span></div>
-          <div class="sub2">${esc(b.camp || 'WWSC')} · ${S.online ? (S.queue.length ? S.queue.length + ' waiting to send' : 'All sent') : 'No signal'}</div></div>
+          <div class="sub2"><img src="logo-64.png" alt="" class="slogo">${esc(b.camp || 'WWSC')} · ${S.online ? (S.queue.length ? S.queue.length + ' waiting to send' : 'All sent') : 'No signal'}</div></div>
         <div class="icons">
           <button data-h="sync" aria-label="Sync">${ICON.sync}${S.queue.length ? `<span class="n">${S.queue.length}</span>` : ''}</button>
           <button data-h="${admin ? 'settings' : 'me'}" aria-label="Settings">${ICON.gear}</button>
@@ -1301,6 +1336,7 @@ function renderHome() {
     if (v === 'sync') { flush(true).then(() => refresh(true)).then(() => toast(S.online ? 'Up to date.' : 'No signal.')); return; }
     if (v.indexOf('pk:') === 0) { pk(v.slice(3))(); return; }
     if (v === 'recon') { openView('report'); return; }
+    if (v === 'asout') { $('lnF').value = 'over'; openLend('ret'); return; }
     openView(v);
   });
   $('vHome').querySelectorAll('[data-c]').forEach(el => el.onclick = () => counters[+el.dataset.c][3]());
@@ -1313,7 +1349,6 @@ function renderHome() {
 
 /* ---------- Look up a tag (nothing is recorded) ---------- */
 
-$('lookBtn').onclick = () => { S.sel = { trip: S.sel.trip, stop: '', action: 'Look', started: true }; save(); unlockAudio(); go('scanning'); };
 
 /** Shows what a tag is, where it is now and where it should go next. */
 function lookUp(code) {
@@ -1776,7 +1811,7 @@ function backSticker(prefix, size) {
     <div class="items"><div class="fld"><span class="lbl">Item</span><span class="ln"></span></div>${'<span class="ln"></span>'.repeat(lines - 1)}</div>`;
   return el;
 }
-function setPage(z) { $('page-size').textContent = z === 'A' ? '@page{size:50mm 65mm;margin:0}' : z === 'C' ? '@page{size:29mm 62mm;margin:0}' : '@page{size:29mm 45mm;margin:0}'; }
+function setPage(z) { $('page-size').textContent = '@page{size:' + ({ A: '50mm 65mm', C: '29mm 62mm', T: '29mm 38mm' }[z] || '29mm 45mm') + ';margin:0}'; }
 /** Prints one size at a time, since Tag A and Tag B use different rolls. */
 function printCodes(codes, fromQueue) {
   const sizes = Array.from(new Set(codes.map(c => (tagByCode(c) || {}).Tag_Size === 'B' ? 'B' : 'A')));
@@ -1863,7 +1898,7 @@ async function openAssets() {
   A.loading = true; renderAssets();
   try {
     const r = await post('assetBoot');
-    setAssets(r.assets, r.prefixes); A.notReady = '';
+    setAssets(r.assets, r.prefixes); setLoans(r.loans || []); A.notReady = '';
   } catch (e) {
     if (e.code === 'NOT_READY') A.notReady = e.message;
     else if (e.code === 'NETWORK') toast('No signal: showing the register from the last update.');
@@ -1914,15 +1949,16 @@ function renderAssetRows() {
   const n = untagged.length ? Math.min(untagged.length, 100) : Math.min(rows.length, 100);
   pb.disabled = !rows.length || !!A.link;
   pb.textContent = untagged.length ? `Tag and print ${n}` : rows.length ? `Reprint ${n}` : 'Tag and print';
+  const outOf = a => { const lo = loansOf(a.id); return lo.length ? { over: lo.some(isOver), who: lo.map(l => l.type === 'Camp' ? placeName(l.to) : l.who).join(', ') } : null; };
   $('asRows').innerHTML = (shown.length ? '<li class="ashead"><span>Name</span><span class="c">Department</span><span class="c">Place</span><span class="c q">Qty</span><span class="c">Condition</span><span class="tg">Tag</span></li>' : '') +
-    shown.map(a => `<li class="asrow" data-as="${esc(a.id)}">
+    shown.map(a => { const o = outOf(a); return `<li class="asrow" data-as="${esc(a.id)}">
       <span><span class="nm2">${esc(a.name)}</span>
-        <div class="sub sub2">${esc(a.dept)} · ${esc(placeName(a.loc))}${a.kind === 'Counted' ? ' · ×' + a.qty : ''}${a.cond !== 'OK' ? ` · <span class="cond bad">${esc(a.cond)}</span>` : ''}</div></span>
+        <div class="sub sub2">${esc(a.dept)} · ${esc(placeName(a.loc))}${a.kind === 'Counted' ? ' · ×' + a.qty : ''}${a.cond !== 'OK' ? ` · <span class="cond bad">${esc(a.cond)}</span>` : ''}${o ? ` · <span class="cond ${o.over ? 'bad' : 'out'}">${o.over ? 'Overdue' : 'Lent'}: ${esc(o.who)}</span>` : ''}</div></span>
       <span class="c">${esc(a.dept)}</span>
       <span class="c${a.loc ? '' : ' muted'}">${esc(placeName(a.loc))}</span>
       <span class="c q">${a.kind === 'Counted' ? a.qty : '1'}</span>
-      <span class="c${a.cond === 'OK' ? ' muted' : ' cond bad'}">${esc(a.cond)}</span>
-      <span class="tg">${a.code ? `<span class="code4">${esc(a.code)}</span>` : '<span class="notag">No tag</span>'}</span></li>`).join('') +
+      ${a.cond === 'OK' && o ? `<span class="c cond ${o.over ? 'bad' : 'out'}" title="${esc(o.who)}">${o.over ? 'Overdue' : 'Lent'}</span>` : `<span class="c${a.cond === 'OK' ? ' muted' : ' cond bad'}">${esc(a.cond)}</span>`}
+      <span class="tg">${a.code ? `<span class="code4">${esc(a.code)}</span>` : '<span class="notag">No tag</span>'}</span></li>`; }).join('') +
     (rows.length > shown.length ? `<li class="muted">${rows.length - shown.length} more: search or filter to find them.</li>` : '') +
     (!rows.length ? `<li class="muted">${assets().length ? 'Nothing matches.' : 'The register is empty. Import your stock list, or add items one by one.'}</li>` : '');
   $('asRows').querySelectorAll('[data-as]').forEach(li => li.onclick = () => A.link ? linkSticker(li.dataset.as) : openAsset(li.dataset.as));
@@ -1957,10 +1993,10 @@ $('asPrintMany').onclick = async () => {
 };
 
 /* The item screen */
-function openAsset(id) {
+function openAsset(id, panel) {
   const a = id ? assetById(id) : null;
   if (id && !a) { toast('That item is no longer in the register.'); return; }
-  A.edit = id || 'new'; A.photo = null;
+  A.edit = id || 'new'; A.photo = null; A.panel = a ? (panel || '') : 'edit';
   if (Cam.videoId === 'video3') Cam.stop();
   renderAssets();
   fillSel($('asDept'), deptOpts());
@@ -1985,18 +2021,24 @@ function openAsset(id) {
   $('asPhotoPrev').removeAttribute('data-photo');
   $('asPhotoPrev').innerHTML = a && a.photo ? thumbImg(a.id) : 'No photo';
   if (a && a.photo) { $('asPhotoPrev').dataset.photo = a.id; wirePhotos($('vAssets')); }
-  msg('asMsg', ''); msg('asMvMsg', '');
+  msg('asMsg', ''); msg('asMvMsg', ''); msg('asInfoMsg', '');
   $('asEdInfo').textContent = a ? [a.oldId ? 'Old ID ' + a.oldId : '', a.taggedAt ? `Tagged ${dayTime(a.taggedAt)} by ${a.taggedBy}` : '', a.updatedAt ? `Last change ${dayTime(a.updatedAt)} by ${a.updatedBy}` : ''].filter(Boolean).join(' · ') : '';
-  $('asMoveCard').classList.toggle('hidden', !a);
+  $('asInfoCard').classList.toggle('hidden', !a);
+  $('asFormCard').classList.toggle('hidden', A.panel !== 'edit');
+  $('asFormH').classList.toggle('hidden', !a);
+  $('asMoveCard').classList.toggle('hidden', A.panel !== 'move');
   if (a) {
     fillSel($('asMvTo'), placeOpts().filter(p => p[0] !== a.loc));
     $('asMvQtyBox').classList.toggle('hidden', a.kind !== 'Counted');
-    $('asMvQty').value = a.qty; $('asMvQty').max = a.qty; $('asMvNote').value = '';
+    const mvFree = Math.max(0, a.qty - personOut(a.id)); $('asMvQty').value = mvFree; $('asMvQty').max = mvFree; $('asMvNote').value = '';
   }
   asKindChanged();
   renderAssetTag(a);
+  renderAssetInfo(a);
+  $('asDel').classList.toggle('hidden', !a || !S.auth || S.auth.role !== 'Admin');
   renderStkPrev();
-  window.scrollTo(0, 0);
+  const card = { edit: a ? 'asFormCard' : '', move: 'asMoveCard' }[A.panel];
+  if (card) setTimeout(() => $(card).scrollIntoView({ block: 'start', behavior: 'smooth' }), 30); else window.scrollTo(0, 0);
   if (!a) setTimeout(() => $('asBase').focus(), 50);
 }
 /** Joins the parts into the name, until someone edits the name by hand. */
@@ -2019,7 +2061,7 @@ function renderStkPrev() {
   const code = a && a.code ? a.code : (assetPrefixes()[$('asDept').value] || 'QM') + '-····';
   box.innerHTML = '';
   box.appendChild(assetSticker(code, name, $('asDept').value));
-  box.style.setProperty('--pv', { S: '24mm', M: '32mm', L: '34mm' }[assetSize()]);
+  box.style.setProperty('--pv', { T: '20mm', S: '24mm', M: '32mm', L: '34mm' }[assetSize()]);
 }
 function asKindChanged() {
   const tracked = $('asKind').value === 'Tracked', isNew = A.edit === 'new';
@@ -2045,7 +2087,7 @@ function renderAssetTag(a) {
       const r = await post('assetTag', a.id, '');
       setAssets(r.assets); openAsset(a.id);
       printAssetStickers([{ code: r.code, name: a.name }]);
-    } catch (e) { b.disabled = false; b.textContent = 'Print a sticker now'; msg('asMsg', e.code === 'NETWORK' ? 'Tagging needs signal.' : e.message); }
+    } catch (e) { b.disabled = false; b.textContent = 'Print a sticker now'; msg('asInfoMsg', e.code === 'NETWORK' ? 'Tagging needs signal.' : e.message); }
   };
 }
 $('asBack').onclick = () => { A.edit = null; renderAssets(); };
@@ -2075,7 +2117,7 @@ async function saveAsset(andPrint) {
     if (andPrint) {
       let t;
       try { t = await post('assetTagMany', ids); }
-      catch (e) { openAsset(r.id); msg('asMsg', `Saved, but not tagged yet: ${e.code === 'NETWORK' ? 'no signal' : e.message}. Press Print a sticker now when you can.`); btns.forEach(b => { b.disabled = false; }); return; }
+      catch (e) { openAsset(r.id); msg('asInfoMsg', `Saved, but not tagged yet: ${e.code === 'NETWORK' ? 'no signal' : e.message}. Press Print a sticker now when you can.`); btns.forEach(b => { b.disabled = false; }); return; }
       setAssets(t.assets);
       printAssetStickers(ids.map(id => ({ code: t.codes[id], name: (assetById(id) || {}).name, dept: v.dept })).filter(x => x.code));
       toast(ids.length > 1 ? `${ids.length} items added and tagged.` : `Added and tagged ${t.codes[ids[0]]}.`);
@@ -2096,9 +2138,373 @@ $('asMvBtn').onclick = async () => {
     const r = await post('assetMove', a.id, to, qty, $('asMvNote').value.trim());
     setAssets(r.assets);
     toast(a.kind === 'Counted' && +qty < a.qty ? `${qty} moved to ${placeName(to)}. ${a.qty - qty} stay at ${placeName(a.loc)}.` : `Moved to ${placeName(to)}.`);
-    openAsset(a.id);
+    // A whole untagged group joins the same item there, so its own row may be gone: show the row it joined.
+    openAsset(assetById(a.id) ? a.id : r.destId);
   } catch (e) { msg('asMvMsg', e.code === 'NETWORK' ? 'Moving needs signal.' : e.message); }
   b.disabled = false;
+};
+
+/* Lend & Return (QM team): lending to a person (from a storeroom or at camp), or to another camp.
+   Words are "Lend out" and "Return", so it is never mixed up with the bag-drop Check-in. */
+const loans = () => (S.boot && S.boot.assetLoans) || [];
+function setLoans(list) { if (!S.boot || !list) return; S.boot.assetLoans = list; saveBoot(); }
+const isOver = l => !!l.due && l.due < Date.now();
+const loansOf = id => loans().filter(l => l.assetId === id);
+const personOut = id => loansOf(id).filter(l => l.type === 'Person').reduce((n, l) => n + l.out, 0);
+const freeOf = a => a.kind === 'Tracked' ? (loansOf(a.id).some(l => l.type === 'Person') ? 0 : 1) : Math.max(0, a.qty - personOut(a.id));
+const campOpts = () => Object.values(S.locs).filter(l => l.active && l.kind === 'Camp site').map(l => [l.id, l.name]);
+const localInput = ms => { const d = new Date(ms - new Date(ms).getTimezoneOffset() * 60000); return d.toISOString().slice(0, 16); };
+function nine(days) { const d = new Date(); d.setHours(21, 0, 0, 0); d.setDate(d.getDate() + days); return d.getTime(); }
+const L = { panel: 'out', sel: '', picked: {}, rep: null, err: '', loading: false };
+
+/** Opens Lend & Return on a tab: 'out' (lend), 'ret' (return) or 'rep' (report). */
+async function openLend(panel) {
+  stopLendCam();
+  L.panel = panel || L.panel || 'out'; L.sel = ''; L.picked = {}; L.rep = null;
+  $('lnQ').value = ''; $('lnRQ').value = '';
+  go('lend');
+  L.loading = true; renderLend();
+  try {
+    const r = await post('assetBoot');
+    setAssets(r.assets, r.prefixes); setLoans(r.loans || []); L.err = '';
+  } catch (e) { L.err = e.code === 'NETWORK' ? 'No signal: showing the lists from the last update.' : e.message; }
+  L.loading = false; renderLend();
+}
+
+function renderLend() {
+  if (S.view !== 'lend') return;
+  $('lnErr').innerHTML = L.err ? `<div class="msg err" style="margin-bottom:10px">${esc(L.err)}</div>` : '';
+  document.querySelectorAll('#lnTabs [data-p]').forEach(b => b.classList.toggle('on', b.dataset.p === L.panel));
+  const over = loans().filter(isOver).length;
+  $('lnRetN').textContent = over || '';
+  ['out', 'ret', 'rep'].forEach(p => $({ out: 'lnOut', ret: 'lnRet', rep: 'lnRep' }[p]).classList.toggle('hidden', L.panel !== p));
+  if (L.panel === 'out') {
+    $('lnPick').classList.toggle('hidden', !!L.sel); $('lnForm').classList.toggle('hidden', !L.sel);
+    if (!L.sel) renderLendFound();
+  } else if (L.panel === 'ret') renderReturnList();
+  else renderLoanReport();
+}
+document.querySelectorAll('#lnTabs [data-p]').forEach(b => b.onclick = () => {
+  stopLendCam(); L.panel = b.dataset.p; L.sel = ''; if (L.panel === 'rep') L.rep = null; renderLend(); window.scrollTo(0, 0);
+});
+function stopLendCam() {
+  if (Cam.videoId === 'video4' || Cam.videoId === 'video5') Cam.stop();
+  $('lnCamBox').classList.add('hidden'); $('lnRCamBox').classList.add('hidden');
+  $('lnCam').textContent = 'Scan'; $('lnRCam').textContent = 'Scan';
+}
+
+/* Return: everything still to collect, with a search and a scan. */
+function renderReturnList(openOne) {
+  const all = loans(), f = $('lnF').value, q = $('lnRQ').value.trim(), over = all.filter(isOver);
+  const code = normaliseCode(q), a = q ? assetByCode(code) : null, s = q.toLowerCase();
+  const rows = all.filter(l => (!f || (f === 'over' ? isOver(l) : l.type === f)) &&
+      (!q || (code && l.code === code) || (a && l.assetId === a.id) || [l.name, l.code, l.who, l.dept].join(' ').toLowerCase().indexOf(s) >= 0))
+    .sort((x, y) => (isOver(y) - isOver(x)) || ((x.due || 9e15) - (y.due || 9e15)) || x.outAt - y.outAt);
+  $('lnSum').innerHTML = (L.loading ? 'Updating… ' : '') + (all.length ? `${all.length} to collect back${over.length ? ` · <b style="color:var(--bad)">${over.length} overdue</b>` : ''}${q || f ? ` · ${rows.length} shown` : ''}` : 'Nothing is lent out.');
+  $('lnRows').innerHTML = rows.map(loanRow).join('') || `<li class="muted">${all.length ? 'Nothing lent out matches.' : 'Nothing is lent out right now.'}</li>`;
+  wireLoanRows($('lnRows'), () => { $('lnRQ').value = ''; renderLend(); });
+  if (openOne && rows.length === 1) $('lnRows').querySelector('[data-ci]').click();
+}
+$('lnF').onchange = () => renderReturnList();
+$('lnRQ').oninput = () => renderReturnList();
+$('lnRCam').onclick = () => toggleLendCam('lnRCamBox', 'lnRCam', 'video5', 'camMsg5', raw => {
+  const code = normaliseCode(raw), a = assetByCode(code);
+  const hit = loans().some(l => l.code === code || (a && l.assetId === a.id));
+  feedback(hit ? 'OK' : 'Refused');
+  if (!hit) { toast(`${a ? a.name : code} is not lent out.`); return; }
+  stopLendCam(); $('lnRQ').value = code; renderReturnList(true);
+});
+function toggleLendCam(boxId, btnId, videoId, msgId, onCode) {
+  if (Cam.running && Cam.videoId === videoId) { stopLendCam(); return; }
+  stopLendCam();
+  $(boxId).classList.remove('hidden'); $(btnId).textContent = 'Stop';
+  Cam.start(videoId, msgId, onCode);
+}
+
+/* Lend out: pick the item, then who, how many and when it is due. */
+function renderLendFound() {
+  fillSel($('lnFD'), deptOpts(), 'All departments');
+  fillSel($('lnFL'), placeOpts(), 'All places');
+  const q = $('lnQ').value.trim().toLowerCase(), d = $('lnFD').value, pl = $('lnFL').value;
+  const rows = assets().filter(a => a.cond !== 'Retired' && a.cond !== 'Missing' && (!d || a.dept === d) && (!pl || a.loc === pl) &&
+      (!q || [a.name, a.code, a.dept, a.oldId].join(' ').toLowerCase().indexOf(q) >= 0))
+    .sort((x, y) => x.dept.localeCompare(y.dept) || x.name.localeCompare(y.name, undefined, { numeric: true }));
+  const shown = rows.slice(0, 200);
+  $('lnCount').textContent = (L.loading ? 'Updating… ' : '') + `${rows.length} item${rows.length === 1 ? '' : 's'}. Tick the ones to lend, then press Next.` + (rows.length > shown.length ? ` Showing the first ${shown.length}: search to narrow.` : '');
+  $('lnFound').innerHTML = shown.map(a => {
+    const f = freeOf(a), on = !!L.picked[a.id];
+    return `<li class="lnpick${on ? ' on' : ''}${f ? '' : ' none'}" data-pick="${esc(a.id)}"><span class="ck">${on ? '✓' : ''}</span><span class="grow"><span class="nm2">${esc(a.name)}</span>
+      <div class="sub">${esc(a.dept)} · ${esc(placeName(a.loc))}${a.code ? ' · ' + esc(a.code) : ''}</div></span>
+      <span style="flex:none;font-size:13px;font-weight:700;text-align:right;color:${f ? '#1f7a3a' : 'var(--bad)'}">${f ? (a.kind === 'Counted' ? f + ' of ' + a.qty + ' free' : 'Free') : 'All lent'}</span></li>`;
+  }).join('') || `<li class="muted">${assets().length ? 'Nothing matches. Use "+ Something not in the register".' : 'The register is empty. Add items in Assets first.'}</li>`;
+  $('lnFound').querySelectorAll('[data-pick]').forEach(li => li.onclick = () => togglePick(li.dataset.pick));
+  renderLendBar();
+}
+function renderLendBar() {
+  const n = Object.keys(L.picked).length;
+  $('lnBar').classList.toggle('hidden', !n);
+  $('lnBarN').textContent = `${n} item${n === 1 ? '' : 's'} chosen`;
+}
+/** Ticks or unticks an item in the Lend out list. */
+function togglePick(id, onlyAdd) {
+  const a = assetById(id);
+  if (!a) return false;
+  if (L.picked[id]) { if (!onlyAdd) delete L.picked[id]; renderLendFound(); return true; }
+  if (!freeOf(a)) { toast(a.kind === 'Counted' ? `All ${a.qty} of ${a.name} are lent out.` : `${a.name} is already lent out.`); return false; }
+  if (Object.keys(L.picked).length >= 50) { toast('Lend at most 50 items at once.'); return false; }
+  L.picked[id] = 1;
+  renderLendFound();
+  return true;
+}
+['lnFD', 'lnFL'].forEach(id => $(id).onchange = renderLendFound);
+$('lnQ').oninput = renderLendFound;
+$('lnCam').onclick = () => toggleLendCam('lnCamBox', 'lnCam', 'video4', 'camMsg4', raw => {
+  const code = normaliseCode(raw), a = assetByCode(code);
+  if (!a) { feedback('Refused'); toast(`${code} is not an item in the register.`); return; }
+  if (L.picked[a.id]) { feedback('Repeat'); toast(`${a.name} is already chosen.`); return; }
+  if (togglePick(a.id, true)) { feedback('OK'); toast(`Added ${a.name}. Scan the next one, or press Next.`); } else feedback('Refused');
+});
+$('lnAdhoc').onclick = () => openLendForm('adhoc');
+$('lnNext').onclick = () => openLendForm('list');
+$('lnBarX').onclick = () => { L.picked = {}; renderLendFound(); };
+$('lnChange').onclick = () => { L.sel = ''; renderLend(); };
+
+/** The form: who, when and how many, for the chosen items (or one thing not in the register). */
+function openLendForm(mode) {
+  const items = mode === 'adhoc' ? [] : Object.keys(L.picked).map(assetById).filter(Boolean);
+  if (mode !== 'adhoc' && !items.length) return;
+  stopLendCam();
+  L.sel = mode; renderLend(); window.scrollTo(0, 0);
+  const o = [];
+  if (Date.now() < nine(0)) o.push(['t', 'Today, 9 pm']);
+  o.push(['m', 'Tomorrow, 9 pm'], ['n', 'No due time'], ['p', 'Pick a time…']);
+  fillSel($('lnDue'), o); $('lnDue').value = o[0][0];
+  $('lnDueAtBox').classList.add('hidden'); $('lnDueAt').value = '';
+  fillSel($('lnDept'), deptOpts(), 'No department'); $('lnDept').value = '';
+  ['lnWho', 'lnNote', 'lnItem'].forEach(i => { $(i).value = ''; });
+  $('lnQty').value = 1; msg('lnMsg', '');
+  $('lnChange').textContent = mode === 'adhoc' ? '‹ Back' : '‹ Change items';
+  $('lnItemBox').classList.toggle('hidden', mode !== 'adhoc');
+  $('lnQtyBox').classList.toggle('hidden', mode !== 'adhoc');
+  $('lnQtyLbl').textContent = 'How many';
+  renderLendItems();
+  const one = items.length === 1 ? items[0] : null;
+  const atCamp = one && one.loc && S.locs[one.loc] && S.locs[one.loc].kind === 'Camp site';
+  const camps = !atCamp || loansOf(one.id).some(l => l.type === 'Camp') ? [] : campOpts().filter(c => c[0] !== one.loc).map(c => [c[0], `Lend to ${c[1]} (another camp)`]);
+  fillSel($('lnTo'), [['person', 'A person']].concat(camps)); $('lnTo').value = 'person';
+  $('lnToBox').classList.toggle('hidden', !camps.length);
+  lendToChanged();
+  setTimeout(() => $(mode === 'adhoc' ? 'lnItem' : 'lnWho').focus(), 60);
+}
+/** The chosen items at the top of the form, with how many of each. */
+function renderLendItems() {
+  if (L.sel === 'adhoc') { $('lnSelH').textContent = 'Something not in the register'; $('lnSel').innerHTML = '<div class="sub">Type what it is below.</div>'; return; }
+  const items = Object.keys(L.picked).map(assetById).filter(Boolean);
+  $('lnSelH').textContent = `${items.length} item${items.length === 1 ? '' : 's'}`;
+  $('lnSel').innerHTML = `<ul class="list" id="lnSelList" style="margin-top:6px">` + items.map(a => {
+    const f = freeOf(a);
+    if (a.kind === 'Counted') L.picked[a.id] = Math.max(1, Math.min(L.picked[a.id] || 1, f));   // what the box shows is what is lent
+    return `<li class="lnsel" data-id="${esc(a.id)}"><span class="grow" style="min-width:0"><span class="nm2">${esc(a.name)}</span><div class="sub">${esc(a.dept)} · ${esc(placeName(a.loc))}</div></span>
+      ${a.kind === 'Counted' ? `<input type="number" min="1" max="${f}" value="${L.picked[a.id]}" aria-label="How many ${esc(a.name)}" data-q><span class="sub" style="flex:none">of ${f}</span>` : '<span class="sub" style="flex:none">1</span>'}
+      <button class="btn sm" data-x aria-label="Remove ${esc(a.name)}" style="flex:none">✕</button></li>`;
+  }).join('') + '</ul>';
+  $('lnSelList').querySelectorAll('[data-id]').forEach(li => {
+    const id = li.dataset.id, q = li.querySelector('[data-q]');
+    if (q) q.oninput = () => { L.picked[id] = parseInt(q.value, 10) || 0; };   // 0 or blank is caught on Lend out, not silently made 1
+    li.querySelector('[data-x]').onclick = () => {
+      delete L.picked[id];
+      if (!Object.keys(L.picked).length) { L.sel = ''; renderLend(); return; }
+      renderLendItems(); $('lnToBox').classList.add('hidden'); $('lnTo').value = 'person'; lendToChanged();
+    };
+  });
+  const n = items.length;
+  $('lnBtn').dataset.n = n;
+}
+function lendToChanged() {
+  const person = $('lnTo').value === 'person';
+  $('lnWhoBox').classList.toggle('hidden', !person);
+  const n = L.sel === 'list' ? Object.keys(L.picked).length : 1;
+  $('lnBtn').textContent = person ? (n > 1 ? `Lend out ${n} items` : 'Lend out') : 'Lend to ' + placeName($('lnTo').value);
+}
+$('lnTo').onchange = lendToChanged;
+$('lnDue').onchange = () => {
+  const pick = $('lnDue').value === 'p';
+  $('lnDueAtBox').classList.toggle('hidden', !pick);
+  if (pick && !$('lnDueAt').value) $('lnDueAt').value = localInput(nine(1));
+};
+function lendDue() {
+  const v = $('lnDue').value;
+  if (v === 't') return nine(0);
+  if (v === 'm') return nine(1);
+  if (v === 'p') { const x = Date.parse($('lnDueAt').value); return isNaN(x) ? null : x; }
+  return '';
+}
+$('lnBtn').onclick = async () => {
+  const adhoc = L.sel === 'adhoc', items = adhoc ? [] : Object.keys(L.picked).map(assetById).filter(Boolean);
+  const person = adhoc || $('lnTo').value === 'person', due = lendDue();
+  const o = { to: adhoc ? 'person' : $('lnTo').value, who: person ? $('lnWho').value.trim() : '', dept: person ? $('lnDept').value : '', due: due, note: $('lnNote').value.trim() };
+  if (adhoc && !$('lnItem').value.trim()) { msg('lnMsg', 'What are they taking? Type the item.'); $('lnItem').focus(); return; }
+  if (!adhoc && !items.length) { msg('lnMsg', 'Choose at least one item.'); return; }
+  if (person && !o.who) { msg('lnMsg', 'Who is taking it? Type their name.'); $('lnWho').focus(); return; }
+  if (due === null) { msg('lnMsg', 'Pick the due time.'); return; }
+  const bad = items.find(a => a.kind === 'Counted' && !(L.picked[a.id] >= 1 && L.picked[a.id] <= freeOf(a)));
+  if (bad) { msg('lnMsg', `${bad.name}: choose between 1 and ${freeOf(bad)}.`); return; }
+  const b = $('lnBtn'); b.disabled = true;
+  try {
+    if (adhoc) {
+      const r = await post('assetCheckOut', Object.assign(o, { id: '', item: $('lnItem').value.trim(), qty: $('lnQty').value }));
+      setAssets(r.assets); setLoans(r.loans);
+      const l = r.loans.find(x => x.id === r.loanId) || {};
+      toast(`${l.name}${l.qty > 1 ? ' ×' + l.qty : ''} lent to ${l.who}.`);
+    } else {
+      const r = await post('assetCheckOutMany', o, items.map(a => ({ id: a.id, qty: a.kind === 'Counted' ? L.picked[a.id] : 1 })));
+      setAssets(r.assets); setLoans(r.loans);
+      const done = r.loanIds.length;
+      if (r.failed) {
+        items.slice(0, done).forEach(a => { delete L.picked[a.id]; });
+        b.disabled = false; renderLendItems(); lendToChanged();
+        msg('lnMsg', `${done} lent. Not lent: ${r.failed.name}: ${r.failed.message} Fix it and press the button again, or remove it.`);
+        return;
+      }
+      const to = r.loans.find(x => x.id === r.loanIds[0]) || {};
+      toast(person ? `${done} item${done > 1 ? 's' : ''} lent to ${o.who}.` : `Lent to ${placeName(to.to)}. Press Return when it comes back.`);
+      L.picked = {};
+    }
+    L.sel = ''; $('lnQ').value = ''; renderLend(); window.scrollTo(0, 0);
+  } catch (e) { msg('lnMsg', e.code === 'NETWORK' ? 'Lending needs signal.' : e.message); }
+  b.disabled = false;
+};
+
+function loanRow(l) {
+  const over = isOver(l), camp = l.type === 'Camp';
+  const qty = l.qty > 1 ? ` ×${l.out}${l.out !== l.qty ? ' of ' + l.qty : ''}` : '';
+  const who = camp ? `<span class="k">Camp:</span> <b>${esc(placeName(l.from))} → ${esc(placeName(l.to))}</b>`
+    : `<span class="k">Person:</span> <b>${esc(l.who)}</b>${l.dept ? ' (' + esc(l.dept) + ')' : ''}`;
+  const due = l.due ? (over ? `Overdue · was due ${dayTime(l.due)}` : `Due ${dayTime(l.due)}`) : 'No due time';
+  return `<li class="lnrow${over ? ' over' : ''}" data-ln="${esc(l.id)}"><div class="top"><div class="grow">
+      <div class="it">${esc(l.name)}${qty}${l.code ? ` <span class="code4" style="font-size:11px">${esc(l.code)}</span>` : ''}</div>
+      <div class="wh">${who}</div>
+      <div class="due">${due}</div>${l.note ? `<div class="sub">${esc(l.note)}</div>` : ''}</div>
+      <button class="btn sm primary" data-ci style="flex:none;align-self:center">Return</button></div><div class="ret hidden"></div></li>`;
+}
+
+/** The item's details and lending status (Assets). Lending itself happens in Lend & Return. */
+function renderAssetInfo(a) {
+  if (!a) { $('asInfo').innerHTML = ''; $('asActs').innerHTML = ''; return; }
+  const mine = loansOf(a.id), people = mine.filter(l => l.type === 'Person');
+  const outN = people.reduce((n, l) => n + l.out, 0), free = freeOf(a), over = mine.some(isOver);
+  const fact = (k, v, cls) => `<div><small>${k}</small><span${cls ? ` class="${cls}"` : ''}>${v}</span></div>`;
+  const status = !mine.length ? (a.kind === 'Counted' ? `<b>All ${a.qty} in</b> at ${esc(placeName(a.loc))}` : `<b>In</b> at ${esc(placeName(a.loc))}`)
+    : (a.kind === 'Counted' ? `<b>${outN} lent out · ${free} in</b>` : people.length ? '<b>Lent out</b>' : `<b>At ${esc(placeName(a.loc))}</b>`) + (over ? ' · <b style="color:var(--bad)">Overdue</b>' : '');
+  const who = mine.map(l => l.type === 'Camp'
+    ? `Lent by ${esc(placeName(l.from))} to ${esc(placeName(l.to))}${l.due ? ' · due ' + dayTime(l.due) : ''}`
+    : `${esc(l.who)}${l.dept ? ' (' + esc(l.dept) + ')' : ''}${a.kind === 'Counted' ? ' ×' + l.out : ''} · ${l.due ? (isOver(l) ? 'was due ' : 'due ') + dayTime(l.due) : 'no due time'}`).join('<br>');
+  $('asInfo').innerHTML = `<div class="row" style="align-items:flex-start;gap:12px">
+      ${a.photo ? `<div class="photo" data-photo="${esc(a.id)}" style="width:72px;height:72px;border-radius:10px;overflow:hidden;flex:none">${thumbImg(a.id)}</div>` : ''}
+      <div class="grow" style="min-width:0"><div class="sub">${esc(a.dept)} · ${a.kind === 'Tracked' ? 'Tracked (one item)' : 'Counted (a group)'}</div></div></div>
+    <div class="asfacts">${fact('Place', esc(placeName(a.loc)))}${fact('Quantity', a.kind === 'Counted' ? a.qty : '1')}
+      ${fact('Condition', esc(a.cond), a.cond === 'OK' ? '' : 'cond bad')}${fact(a.oldId ? 'Old ID' : 'Tag', a.oldId ? esc(a.oldId) : (a.code ? esc(a.code) : 'No tag yet'))}</div>
+    ${a.notes ? `<p class="muted" style="margin:8px 0 0">${esc(a.notes)}</p>` : ''}
+    <div class="asstat${over ? ' over' : mine.length ? ' out' : ''}">${status}${who ? `<div class="who">${who}</div>` : ''}</div>`;
+  if (a.photo) wirePhotos($('asInfo'));
+  const camp = mine.find(l => l.type === 'Camp');
+  $('asActs').innerHTML = (!camp ? `<button class="btn" data-p="move">Move</button>` : '') + `<button class="btn" data-p="edit">Edit details</button>`;
+  $('asActs').querySelectorAll('[data-p]').forEach(b => b.onclick = () => openAsset(a.id, b.dataset.p));
+}
+document.querySelectorAll('#asEdit .asClose').forEach(b => b.onclick = () => openAsset(A.edit));
+
+/** Opens the return form under a loan; after() runs once it is returned. */
+function wireLoanRows(root, after) {
+  root.querySelectorAll('[data-ln]').forEach(li => {
+    const l = loans().find(x => x.id === li.dataset.ln), ret = li.querySelector('.ret'), btn = li.querySelector('[data-ci]');
+    if (!l) return;
+    btn.onclick = e => {
+      e.stopPropagation();
+      if (!ret.classList.contains('hidden')) { ret.classList.add('hidden'); return; }
+      const camp = l.type === 'Camp';
+      ret.innerHTML = (l.out > 1
+        ? `<div class="row"><div><label class="f">Back now</label><input type="number" data-back min="0" max="${l.out}" value="${l.out}" aria-label="Back now"></div><div><label class="f">Lost</label><input type="number" data-lost min="0" max="${l.out}" value="0" aria-label="Lost"></div></div>`
+        : `<label class="row" style="gap:8px;align-items:center;margin:0;font-weight:400"><input type="checkbox" data-lost1 style="width:auto"> Lost: it is not coming back</label>`) +
+        `<label class="f">Condition</label><select data-cond aria-label="Condition"><option>OK</option><option>Needs repair</option><option>Broken</option></select>` +
+        (camp ? `<label class="row" style="gap:8px;align-items:center;margin:8px 0 0;font-weight:400"><input type="checkbox" data-keep style="width:auto"> Keep it at ${esc(placeName(l.to))} for good</label>` : '') +
+        `<label class="f">Note (optional)</label><input data-note maxlength="200" aria-label="Note" placeholder="e.g. Strap torn">
+        <button class="btn primary" data-go style="margin-top:10px;width:100%">${camp ? 'Back at ' + esc(placeName(l.from)) : 'Confirm return'}</button><div data-msg></div>`;
+      ret.classList.remove('hidden');
+      const keep = ret.querySelector('[data-keep]'), go = ret.querySelector('[data-go]');
+      if (keep) keep.onchange = () => { go.textContent = keep.checked ? 'Keep at ' + placeName(l.to) : 'Back at ' + placeName(l.from); };
+      go.onclick = async () => {
+        const lost1 = ret.querySelector('[data-lost1]');
+        const lost = lost1 ? (lost1.checked ? 1 : 0) : +ret.querySelector('[data-lost]').value || 0;
+        const back = lost1 ? 1 - lost : +ret.querySelector('[data-back]').value || 0;
+        const say = t => { ret.querySelector('[data-msg]').innerHTML = `<div class="msg err">${esc(t)}</div>`; };
+        if (back + lost < 1 || back + lost > l.out) { say(`Back and lost together: between 1 and ${l.out}.`); return; }
+        go.disabled = true;
+        try {
+          const r = await post('assetCheckIn', l.id, { qty: back, lost: lost, cond: ret.querySelector('[data-cond]').value, note: ret.querySelector('[data-note]').value.trim(), keep: !!(keep && keep.checked) });
+          setAssets(r.assets); setLoans(r.loans);
+          toast(keep && keep.checked ? `${l.name} stays at ${placeName(l.to)}.` : r.done ? `${l.name} returned.` : `${back} returned; ${l.out - back - lost} still to collect.`);
+          after();
+        } catch (e) { say(e.code === 'NETWORK' ? 'Returning needs signal.' : e.message); go.disabled = false; }
+      };
+    };
+  });
+}
+
+
+/* The lending report: what was lent in a period, what came back, and what is still to collect. */
+function repSince() { const d = +$('lnRepP').value; if (!d) return 0; const t = new Date(); t.setHours(0, 0, 0, 0); return t.getTime() - (d - 1) * 86400000; }
+async function loadLoanReport() {
+  const key = $('lnRepP').value;
+  L.rep = { key: key, loading: true, loans: loans() };
+  renderLoanReport();
+  try { const r = await post('assetLoanReport', repSince()); L.rep = { key: key, loans: r.loans }; }
+  catch (e) { L.rep = { key: key, loans: loans(), err: e.code === 'NETWORK' ? 'No signal: showing only what is still to collect.' : e.message }; }
+  if (L.panel === 'rep' && S.view === 'lend') renderLoanReport();
+}
+function reportRows() {
+  const since = repSince(), byWho = $('lnRepG').value === 'who', onlyOpen = $('lnRepOpen').checked;
+  const list = (L.rep ? L.rep.loans : []).filter(l => (l.status === 'Out' || l.outAt >= since || l.backAt >= since) && (!onlyOpen || l.out > 0));
+  const groups = {};
+  list.forEach(l => {
+    const k = byWho ? (l.type === 'Camp' ? 'camp:' + l.to : 'p:' + l.who.toLowerCase() + '|' + l.dept) : (l.assetId || 'x:' + l.name.toLowerCase());
+    const g = groups[k] || (groups[k] = { label: byWho ? (l.type === 'Camp' ? placeName(l.to) + ' (camp)' : l.who + (l.dept ? ' · ' + l.dept : '')) : l.name,
+      code: byWho ? '' : l.code, n: 0, qty: 0, back: 0, lost: 0, left: 0, over: false, still: [] });
+    g.n++; g.qty += l.qty; g.back += l.returned; g.lost += l.lost; g.left += l.out;
+    if (l.out) { g.over = g.over || isOver(l); g.still.push(byWho ? `${l.name}${l.out > 1 ? ' ×' + l.out : ''}` : `${l.type === 'Camp' ? placeName(l.to) : l.who}${l.out > 1 ? ' ×' + l.out : ''}${l.due ? (isOver(l) ? ' · overdue' : ' · due ' + dayTime(l.due)) : ''}`); }
+  });
+  return { list: list, groups: Object.values(groups).sort((x, y) => (y.over - x.over) || (y.left - x.left) || x.label.localeCompare(y.label)) };
+}
+function renderLoanReport() {
+  if (!L.rep || L.rep.key !== $('lnRepP').value) { loadLoanReport(); return; }
+  const { list, groups } = reportRows(), sum = k => groups.reduce((n, g) => n + g[k], 0);
+  $('lnRepTot').innerHTML = [['Lent', sum('qty')], ['Returned', sum('back')], ['Lost', sum('lost')], ['To collect', sum('left')]].map(t => `<div><b${t[0] === 'To collect' && t[1] ? ' style="color:#b35c00"' : ''}>${t[1]}</b>${t[0]}</div>`).join('');
+  const head = $('lnRepG').value === 'who' ? 'Person or camp' : 'Item';
+  $('lnRepBody').innerHTML = (L.rep.loading ? '<p class="muted">Updating…</p>' : '') + (L.rep.err ? `<div class="msg err">${esc(L.rep.err)}</div>` : '') +
+    (groups.length ? `<table class="rpt"><thead><tr><th>${head}</th><th>Lent</th><th>Back</th><th>Lost</th><th>To collect</th></tr></thead><tbody>` +
+      groups.map(g => `<tr><td><b>${esc(g.label)}</b>${g.code ? ` <span class="code4" style="font-size:10px">${esc(g.code)}</span>` : ''}${g.still.length ? `<div class="who">${g.still.map(esc).join('<br>')}</div>` : ''}</td>
+        <td>${g.qty}</td><td>${g.back}</td><td>${g.lost || ''}</td><td class="left${g.over ? ' bad' : ''}">${g.left || '✓'}</td></tr>`).join('') + '</tbody></table>'
+      : `<p class="muted">${L.rep.loading ? '' : 'Nothing was lent in this period.'}</p>`);
+  $('lnRepCsv').disabled = !list.length;
+}
+['lnRepP', 'lnRepG', 'lnRepOpen'].forEach(id => $(id).onchange = renderLoanReport);
+$('lnRepCsv').onclick = () => {
+  const { list } = reportRows();
+  const cell = v => { let t = String(v == null ? '' : v); if (/^[=+\-@]/.test(t)) t = "'" + t; return /[",\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };
+  const when = ms => ms ? new Date(ms).toLocaleString() : '';
+  const rows = [['Loan', 'Item', 'Code', 'Type', 'Borrower', 'Department', 'From', 'To', 'Quantity', 'Back', 'Lost', 'To collect', 'Lent at', 'Lent by', 'Due', 'Status', 'Back at', 'Back by', 'Note']]
+    .concat(list.map(l => [l.id, l.name, l.code, l.type === 'Camp' ? 'Other camp' : 'Person', l.who, l.dept, l.from ? placeName(l.from) : '', l.to ? placeName(l.to) : '', l.qty, l.returned, l.lost, l.out, when(l.outAt), l.outBy, when(l.due), l.status, when(l.backAt), l.backBy, l.note]));
+  const blob = new Blob(['﻿' + rows.map(r => r.map(cell).join(',')).join('\r\n')], { type: 'text/csv' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'WWSC lending ' + new Date().toISOString().slice(0, 10) + '.csv';
+  document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+};
+
+$('asDel').onclick = async () => {
+  const a = assetById(A.edit); if (!a) return;
+  if (!await ask(`Delete ${a.name}${a.code ? ' (' + a.code + ')' : ''}?\n\nOnly for an item added by mistake. If it was thrown away or lost, set its condition to Retired or Missing instead, so its history stays.`, { ok: 'Delete', cancel: 'Keep it' })) return;
+  try {
+    const r = await post('assetDelete', a.id);
+    setAssets(r.assets); setLoans(r.loans); A.edit = null; toast(`${a.name} deleted.`); renderAssets();
+  } catch (e) { msg('asMsg', e.code === 'NETWORK' ? 'Deleting needs signal.' : e.message); }
 };
 
 /* Scanning asset stickers */
@@ -2130,7 +2536,10 @@ async function onAssetCode(raw) {
     return;
   }
   const a = assetByCode(code);
-  if (a) { feedback('OK'); Cam.stop(); openAsset(a.id); return; }
+  if (a) {
+    feedback('OK'); Cam.stop();
+    openAsset(a.id); return;
+  }
   if (isAssetCode(code)) {
     feedback('Repeat'); Cam.stop();
     A.link = code; A.tab = 'list';
@@ -2216,6 +2625,7 @@ $('asBBtn').onclick = async () => {
 
 /** Asset sticker sizes. The choice is kept on this device, so the laptop with the printer remembers it. */
 const ASSET_SIZES = {
+  T: { page: 'T', scale: 0.62, dept: false, lines: 2, roll: 'For <b>3 × 5 cm hang tags</b>. Load the <b>DK-22210</b> roll (29 mm continuous), paper <b>29 × 38 mm</b>, scale 100%. Stick it with the top edge at the tag\'s far end, so the hole stays clear.' },
   S: { page: 'B', scale: 0.8, dept: false, lines: 2, roll: 'Load the <b>DK-22210</b> roll (29 mm continuous). In the print window choose paper <b>29 × 45 mm</b>, scale 100%.' },
   M: { page: 'C', scale: 1, dept: true, lines: 3, roll: 'Load <b>DK-11209</b> labels (29 × 62 mm), or the <b>DK-22210</b> roll with paper <b>29 × 62 mm</b>. Scale 100%.' },
   L: { page: 'A', scale: 1.35, dept: true, lines: 3, roll: 'Load the <b>DK-22223</b> roll (50 mm continuous). In the print window choose paper <b>50 × 65 mm</b>, scale 100%.' }
