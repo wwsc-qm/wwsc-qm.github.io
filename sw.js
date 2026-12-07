@@ -3,7 +3,7 @@
  * Network first: when there is signal the phone always gets the latest version.
  * Calls to the Google Sheet are not touched here.
  */
-const CACHE = 'wwsc-qm-v16';
+const CACHE = 'wwsc-qm-v17';
 const FILES = ['./', './index.html', './loader.js', './app.js', './rules.js', './config.js', './jsQR.js', './qrcode.min.js', './xlsx.mini.min.js', './manifest.webmanifest'];
 
 self.addEventListener('install', e => {

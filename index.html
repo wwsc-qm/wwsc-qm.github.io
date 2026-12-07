@@ -657,8 +657,9 @@
           <span class="muted grow" id="asCount"></span>
           <button class="btn sm" id="asPrintMany" disabled>Tag and print</button>
         </div>
-        <div class="row" style="margin-top:8px;align-items:center"><label class="f" for="asSizeR" style="margin:0;flex:none">Sticker size</label><select class="asSize" id="asSizeR" aria-label="Sticker size"><option value="S">Small 29 × 45 mm</option><option value="M">Standard 29 × 62 mm</option><option value="L">Large 50 × 65 mm</option></select>
+        <div class="row" style="margin-top:8px;align-items:center"><label class="f" for="asSizeR" style="margin:0;flex:none">Sticker size</label><select class="asSize" id="asSizeR" aria-label="Sticker size"><option value="S">Small 29 × 45 mm · DK-22210</option><option value="M">Standard 29 × 62 mm · DK-11209</option><option value="L">Large 50 × 65 mm · DK-22223</option></select>
         </div>
+        <p class="muted asSizeHint" style="margin:4px 0 0;font-size:13px"></p>
       </div>
       <ul class="list card" id="asRows"></ul>
     </div>
@@ -691,7 +692,8 @@
           <div id="asPhotoPrev" class="photo" style="width:64px;height:64px;border-radius:8px;overflow:hidden;flex:none;background:#eef2f4;display:flex;align-items:center;justify-content:center;font-size:11px;color:var(--muted)">No photo</div>
           <label class="btn sm" style="flex:none">Take photo<input id="asPhoto" type="file" accept="image/*" capture="environment" class="hidden"></label>
         </div>
-        <div class="row" style="margin-top:12px;align-items:center"><label class="f" for="asSizeE" style="margin:0;flex:none">Sticker size</label><select class="asSize" id="asSizeE" aria-label="Sticker size"><option value="S">Small 29 × 45 mm</option><option value="M">Standard 29 × 62 mm</option><option value="L">Large 50 × 65 mm</option></select></div>
+        <div class="row" style="margin-top:12px;align-items:center"><label class="f" for="asSizeE" style="margin:0;flex:none">Sticker size</label><select class="asSize" id="asSizeE" aria-label="Sticker size"><option value="S">Small 29 × 45 mm · DK-22210</option><option value="M">Standard 29 × 62 mm · DK-11209</option><option value="L">Large 50 × 65 mm · DK-22223</option></select></div>
+        <p class="muted asSizeHint" style="margin:4px 0 0;font-size:13px"></p>
         <div id="asStkPrev" class="preview" style="display:flex;justify-content:center;margin-top:12px"></div>
         <button class="btn primary big" id="asSavePrint" style="margin-top:12px">Save and print sticker</button>
         <button class="btn big" id="asSave" style="margin-top:8px">Save</button>
@@ -740,7 +742,8 @@
           <div><label class="f" for="asBDept">Department</label><select id="asBDept"></select></div>
           <div><label class="f" for="asBQty">How many</label><input id="asBQty" type="number" min="1" max="100" value="10"></div>
         </div>
-        <label class="f" for="asSizeB">Sticker size</label><select class="asSize" id="asSizeB" aria-label="Sticker size"><option value="S">Small 29 × 45 mm</option><option value="M">Standard 29 × 62 mm</option><option value="L">Large 50 × 65 mm</option></select>
+        <label class="f" for="asSizeB">Sticker size</label><select class="asSize" id="asSizeB" aria-label="Sticker size"><option value="S">Small 29 × 45 mm · DK-22210</option><option value="M">Standard 29 × 62 mm · DK-11209</option><option value="L">Large 50 × 65 mm · DK-22223</option></select>
+        <p class="muted asSizeHint" style="margin:4px 0 0;font-size:13px"></p>
         <button class="btn primary big" id="asBBtn" style="margin-top:10px">Set aside and print</button>
         <div id="asBMsg"></div>
         <p class="muted">Paper size in the print window: <b>Small</b> 29 × 45 mm and <b>Standard</b> 29 × 62 mm on the 29 mm roll (DK-22210) or DK-11209 labels; <b>Large</b> 50 × 65 mm on the 50 mm roll. Scale 100%.</p>

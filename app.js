@@ -2215,15 +2215,22 @@ $('asBBtn').onclick = async () => {
 };
 
 /** Asset sticker sizes. The choice is kept on this device, so the laptop with the printer remembers it. */
-const ASSET_SIZES = { S: { page: 'B', scale: 0.8, dept: false, lines: 2 }, M: { page: 'C', scale: 1, dept: true, lines: 3 }, L: { page: 'A', scale: 1.35, dept: true, lines: 3 } };
+const ASSET_SIZES = {
+  S: { page: 'B', scale: 0.8, dept: false, lines: 2, roll: 'Load the <b>DK-22210</b> roll (29 mm continuous). In the print window choose paper <b>29 × 45 mm</b>, scale 100%.' },
+  M: { page: 'C', scale: 1, dept: true, lines: 3, roll: 'Load <b>DK-11209</b> labels (29 × 62 mm), or the <b>DK-22210</b> roll with paper <b>29 × 62 mm</b>. Scale 100%.' },
+  L: { page: 'A', scale: 1.35, dept: true, lines: 3, roll: 'Load the <b>DK-22223</b> roll (50 mm continuous). In the print window choose paper <b>50 × 65 mm</b>, scale 100%.' }
+};
+function showSizeHint() { document.querySelectorAll('.asSizeHint').forEach(el => { el.innerHTML = ASSET_SIZES[assetSize()].roll; }); }
 function assetSize() { const z = LS.get('assetSize', 'M'); return ASSET_SIZES[z] ? z : 'M'; }
 function setAssetSize(z) {
   if (!ASSET_SIZES[z]) return;
   LS.set('assetSize', z);
   document.querySelectorAll('.asSize').forEach(el => { el.value = z; });
+  showSizeHint();
   if (A.edit) renderStkPrev();
 }
 document.querySelectorAll('.asSize').forEach(el => { el.value = assetSize(); el.onchange = () => setAssetSize(el.value); });
+showSizeHint();
 
 /** An asset sticker: QR, code, the item's name in bold (lines to write on if blank) and its department. */
 function assetSticker(code, name, dept, size) {
