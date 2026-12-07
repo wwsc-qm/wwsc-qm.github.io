@@ -1,0 +1,953 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1d2a33">
+<!-- Only this site's own files may run; the page may only talk to Google Apps Script. Blocks injected scripts. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://script.google.com https://script.googleusercontent.com; media-src 'self' blob:; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>WWSC QM</title>
+<style id="page-size"></style>
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+  :root{--ink:#1d2a33;--muted:#5d6b75;--line:#d9e0e5;--bg:#f2f5f7;--card:#fff;--accent:#0f6e8c;--ok:#1f8a4c;--flag:#c98a00;--bad:#c0392b;--rep:#4a6fa5;--yellow:#f5d33b}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:var(--bg);font-size:16px}
+  header{position:sticky;top:0;z-index:5;background:var(--ink);color:#fff;padding:10px 14px;padding-top:max(10px,env(safe-area-inset-top));display:flex;align-items:center;gap:10px}
+  header h1{font-size:17px;margin:0;font-weight:700;flex:1}
+  .sync{font-size:12px;padding:4px 9px;border-radius:12px;background:#ffffff1f;white-space:nowrap}
+  .sync.wait{background:var(--yellow);color:var(--ink);font-weight:700}
+  .sync.off{background:#c0392b;color:#fff}
+  header button{background:transparent;border:1px solid #ffffff44;color:#fff;border-radius:8px;padding:5px 9px;font-size:13px}
+  main{padding:14px;padding-bottom:96px;max-width:640px;margin:0 auto}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px}
+  h2{font-size:17px;margin:0 0 10px}
+  h3{font-size:15px;margin:14px 0 6px}
+  label.f{display:block;font-size:13px;color:var(--muted);margin:10px 0 4px}
+  input,select{font:inherit;padding:11px 12px;border:1px solid var(--line);border-radius:8px;width:100%;background:#fff;color:var(--ink)}
+  .row{display:flex;gap:10px}.row>*{flex:1}
+  .btn{font:inherit;font-weight:600;padding:12px 16px;border-radius:10px;border:1px solid var(--line);background:#fff;color:var(--ink);cursor:pointer}
+  .btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  .btn.big{width:100%;padding:16px;font-size:18px}
+  .btn.sm{padding:7px 11px;font-size:13px;font-weight:500}
+  .btn:disabled{opacity:.45}
+  .muted{color:var(--muted);font-size:13px}
+  .msg{padding:10px 12px;border-radius:8px;margin-top:10px;font-size:14px}
+  .msg.err{background:#fbeaea;color:var(--bad)}.msg.ok{background:#e6f4ea;color:var(--ok)}
+  .hidden{display:none!important}
+  .demo{background:#fff6d6;border:1px solid #f0d77a;color:#6b5600;border-radius:10px;padding:10px 12px;font-size:13px;margin-bottom:12px}
+
+  /* Pickers */
+  .pick{display:flex;flex-direction:column;gap:8px}
+  .opt{border:2px solid var(--line);border-radius:12px;padding:12px 14px;background:#fff;text-align:left;font:inherit;color:var(--ink);cursor:pointer}
+  .opt.on{border-color:var(--accent);background:#e8f3f7}
+  .opt b{font-size:16px}.opt small{display:block;color:var(--muted);font-size:13px;margin-top:2px}
+  .chips{display:flex;flex-wrap:wrap;gap:8px}
+  .chip{border:2px solid var(--line);border-radius:22px;padding:9px 14px;background:#fff;font:inherit;font-weight:600;cursor:pointer;color:var(--ink)}
+  .chip.on{border-color:var(--accent);background:var(--accent);color:#fff}
+  .seg{display:flex;border:2px solid var(--line);border-radius:12px;overflow:hidden}
+  .seg button{flex:1;border:0;background:#fff;padding:14px;font:inherit;font-weight:700;font-size:17px;color:var(--muted);cursor:pointer}
+  .seg button.on.load{background:var(--accent);color:#fff}.seg button.on.unload{background:#7a4fa0;color:#fff}
+
+  /* Scan screen */
+  .ctx{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+  .ctx .what{flex:1;font-size:14px;line-height:1.3}
+  .ctx .act{font-weight:800;letter-spacing:.5px;padding:3px 8px;border-radius:6px;color:#fff;font-size:13px}
+  .act.load{background:var(--accent)}.act.unload{background:#7a4fa0}
+  .cam{position:relative;background:#000;border-radius:14px;overflow:hidden;aspect-ratio:4/3;max-height:46vh;width:100%}
+  .cam video{width:100%;height:100%;object-fit:cover;display:block}
+  .cam .frame{position:absolute;inset:14% 22%;border:3px solid #ffffffcc;border-radius:14px;box-shadow:0 0 0 999px #00000040}
+  .cam .camMsg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#fff;text-align:center;padding:20px;font-size:15px}
+  .result{margin-top:10px;border-radius:14px;padding:14px;color:#fff;background:#8a99a3;min-height:96px}
+  .result.OK{background:var(--ok)}.result.Flag{background:var(--flag)}.result.Refused{background:var(--bad)}.result.Repeat{background:var(--rep)}
+  .result .code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:26px;font-weight:800;letter-spacing:1px}
+  .result .head{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+  .result .res{font-weight:800;font-size:18px;text-transform:uppercase}
+  .result .info{font-size:14px;opacity:.95;margin-top:2px}
+  .result .why{font-size:15px;margin-top:6px;font-weight:600}
+  .result .btn{margin-top:10px;background:#fff;color:var(--bad);border:0}
+  .counts{display:flex;gap:8px;margin-top:10px}
+  .counts div{flex:1;background:#fff;border:1px solid var(--line);border-radius:10px;padding:8px;text-align:center}
+  .counts b{display:block;font-size:22px}.counts span{font-size:12px;color:var(--muted)}
+  .tools{display:flex;gap:8px;margin-top:10px}.tools .btn{flex:1}
+  .typed{display:flex;gap:8px;margin-top:10px}.typed input{flex:1;text-transform:uppercase;font-family:ui-monospace,Menlo,monospace}
+  .typed input::placeholder{text-transform:none;font-family:system-ui,sans-serif}
+  .list{list-style:none;margin:0;padding:0}
+  .list li{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--line);font-size:14px}
+  .list li:last-child{border-bottom:0}
+  .dot{width:10px;height:10px;border-radius:50%;flex:none;background:#999}
+  .dot.OK{background:var(--ok)}.dot.Flag{background:var(--flag)}.dot.Refused{background:var(--bad)}.dot.Repeat{background:var(--rep)}
+  .mono{font-family:ui-monospace,Menlo,Consolas,monospace;font-weight:700}
+  .grow{flex:1;min-width:0}
+  .sub{color:var(--muted);font-size:12px}
+  .pend{font-size:11px;color:var(--flag);font-weight:700}
+  .undone{text-decoration:line-through;opacity:.55}
+  .demoCodes{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+  .demoCodes button{font:inherit;font-size:12px;padding:5px 8px;border-radius:6px;border:1px dashed #b9a24a;background:#fffbea;font-family:ui-monospace,monospace}
+
+  /* Trips and reports */
+  .trip{border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:10px;background:#fff}
+  .trip .t1{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+  .trip .route{font-size:14px;margin-top:4px}
+  .pill{display:inline-block;padding:2px 9px;border-radius:10px;font-size:12px;font-weight:700;background:#e6f4ea;color:var(--ok)}
+  .pill.Closed{background:#eee;color:#777}
+  .tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  .tiles div{background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px;text-align:center}
+  .tiles b{display:block;font-size:24px}.tiles span{font-size:12px;color:var(--muted)}
+  .tiles .warn b{color:var(--bad)}
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line)}
+  th{font-size:12px;color:var(--muted)}
+  td.n,th.n{text-align:right}
+  .routeEdit .chip .x{margin-left:6px;opacity:.7}
+
+  nav.tabs{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid var(--line);display:flex;padding-bottom:env(safe-area-inset-bottom);z-index:6}
+  nav.tabs button{flex:1;border:0;background:none;padding:12px 4px 14px;font:inherit;font-size:13px;font-weight:600;color:var(--muted);position:relative}
+  nav.tabs button.on{color:var(--accent)}
+  nav.tabs .n{position:absolute;top:5px;margin-left:2px;background:var(--bad);color:#fff;border-radius:9px;font-size:11px;padding:0 5px}
+  /* Check-in: departures board, counter, bag drop, online check-in */
+  .board{width:100%;border-collapse:collapse;font-size:14px;background:#10202a;color:#f4d35e;border-radius:12px;overflow:hidden;font-family:ui-monospace,Menlo,Consolas,monospace}
+  .board th{color:#9fb3bf;font-weight:600;font-size:11px;text-transform:uppercase;letter-spacing:.5px;padding:9px 8px;border-bottom:1px solid #ffffff22;font-family:system-ui,sans-serif}
+  .board td{padding:10px 8px;border-bottom:1px solid #ffffff14}
+  .board tr.click{cursor:pointer}.board tr.click:hover td{background:#ffffff0d}
+  .board td.dn{color:#fff;font-family:system-ui,sans-serif;font-weight:600}
+  .board .z{color:#5d7280}
+  .st{display:inline-block;padding:2px 9px;border-radius:10px;font-size:12px;font-weight:700;white-space:nowrap}
+  .st.wait{background:#fff3cd;color:#8a6100}.st.in{background:#e3f1fb;color:#0f6e8c}.st.rej{background:#fbeaea;color:var(--bad)}
+  .st.lorry{background:#efe6f7;color:#6b3f91}.st.camp{background:#e6f4ea;color:var(--ok)}.st.home{background:#eee;color:#555}
+  .box{border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:10px;background:#fff}
+  .box .b1{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
+  .box .items{font-size:15px;margin:4px 0;white-space:pre-line}
+  .box.waiting{border-left:5px solid var(--yellow)}.box.rejected{border-left:5px solid var(--bad)}.box.checked{border-left:5px solid var(--accent)}
+  .tagchip{display:inline-block;font-family:ui-monospace,Menlo,monospace;font-weight:800;padding:3px 8px;border-radius:6px;border:2px solid #333;font-size:13px}
+  .tagchip.NMD{background:var(--yellow)}.tagchip.MRN{background:#fff}
+  .checks label{display:flex;gap:12px;align-items:flex-start;padding:11px 4px;border-bottom:1px solid var(--line);font-size:15px;cursor:pointer}
+  .checks label:last-child{border-bottom:0}
+  .checks input{width:24px;height:24px;flex:none;margin:0}
+  .checks small{display:block;color:var(--muted);font-size:12px}
+  .camsm{position:relative;background:#000;border-radius:10px;overflow:hidden;aspect-ratio:16/9;margin-top:8px}
+  .camsm video{width:100%;height:100%;object-fit:cover;display:block}
+  .receipt{background:#fff;border-radius:14px;border:2px solid var(--accent);overflow:hidden;margin-bottom:12px}
+  .receipt .top{background:var(--accent);color:#fff;padding:12px 14px;display:flex;justify-content:space-between;align-items:center}
+  .receipt .top b{font-size:18px}
+  .receipt .mid{padding:14px;display:grid;grid-template-columns:1fr 1fr;gap:10px 14px}
+  .receipt .mid div > span{display:block;font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.4px}
+  .receipt .mid div b{font-size:16px}
+  .receipt .tear{border-top:2px dashed var(--line);padding:12px 14px;display:flex;justify-content:space-between;align-items:center}
+  .ref{font-family:ui-monospace,Menlo,monospace;font-size:30px;font-weight:800;letter-spacing:3px}
+  .pass{background:var(--ink);color:#fff;border-radius:14px;padding:16px;margin-bottom:12px}
+  .pass .ref{color:var(--yellow)}
+  .rules li{margin:5px 0;font-size:14px}
+  .linkbtn{background:none;border:0;color:var(--accent);font:inherit;font-weight:600;padding:0;cursor:pointer;text-decoration:underline}
+  textarea{font:inherit;padding:11px 12px;border:1px solid var(--line);border-radius:8px;width:100%;min-height:88px;resize:vertical}
+  /* Home, in the style of a shopping app's "Me" page */
+  .hband{background:linear-gradient(160deg,#0f6e8c,#1d2a33);color:#fff;margin:-14px -14px 14px;padding:18px 16px 54px;position:relative}
+  .hband .top{display:flex;align-items:center;gap:12px}
+  .avatar{width:54px;height:54px;border-radius:50%;background:#fff;color:var(--accent);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:20px;border:3px solid #ffffff66;flex:none}
+  .hband .nm{font-size:20px;font-weight:800}
+  .rolechip{display:inline-block;background:#fff;color:var(--accent);border-radius:12px;padding:1px 9px;font-size:12px;font-weight:700;margin-left:6px;vertical-align:2px}
+  .hband .sub2{color:#d6e6ec;font-size:13px;margin-top:2px}
+  .hband .icons{margin-left:auto;display:flex;gap:6px}
+  .hband .icons button{background:transparent;border:0;color:#fff;padding:6px;position:relative;cursor:pointer}
+  .hband .icons .n{position:absolute;top:0;right:0;background:var(--yellow);color:var(--ink);border-radius:9px;font-size:10px;font-weight:800;padding:0 4px;min-width:16px;text-align:center}
+  .campbar{position:absolute;left:12px;right:12px;bottom:-22px;background:#fff8e1;color:#6b5600;border:1px solid #f0d77a;border-radius:12px;padding:10px 12px;display:flex;align-items:center;gap:10px;font-size:14px;box-shadow:0 2px 8px #0002;cursor:pointer}
+  .campbar b{color:var(--ink)}
+  .campbar .go{margin-left:auto;color:var(--muted)}
+  .hcard{background:#fff;border-radius:14px;padding:14px;margin-bottom:12px;border:1px solid var(--line)}
+  .hcard .hd{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:12px}
+  .hcard .hd h2{margin:0;font-size:17px}
+  .hcard .hd button{background:none;border:0;color:var(--muted);font:inherit;font-size:13px;cursor:pointer}
+  .counters{display:grid;grid-template-columns:repeat(4,1fr);text-align:center;gap:4px}
+  .counters button{background:none;border:0;font:inherit;color:var(--ink);cursor:pointer;position:relative;padding:4px 0}
+  .counters svg{width:30px;height:30px;stroke:var(--ink)}
+  .counters span{display:block;font-size:12px;margin-top:4px;color:var(--ink)}
+  .counters .n{position:absolute;top:-2px;left:calc(50% + 6px);background:var(--bad);color:#fff;border-radius:10px;font-size:11px;font-weight:700;padding:1px 6px;min-width:18px}
+  .counters .n.ok{background:var(--ok)}
+  .quick{display:grid;grid-template-columns:repeat(4,1fr);gap:14px 4px;text-align:center}
+  .quick button{background:none;border:0;font:inherit;cursor:pointer;color:var(--ink)}
+  .quick .ic{width:52px;height:52px;border-radius:50%;display:flex;align-items:center;justify-content:center;margin:0 auto 6px;color:#fff}
+  .quick .ic svg{width:26px;height:26px;stroke:#fff}
+  .quick span{font-size:12px}
+  .lorrycard{border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:10px}
+  .lorrycard .l1{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+  .bar{height:8px;border-radius:4px;background:#e8eef1;overflow:hidden;margin:8px 0 4px}
+  .bar i{display:block;height:100%;background:var(--accent)}
+  .call{display:inline-flex;align-items:center;gap:6px;text-decoration:none;color:var(--ok);font-weight:700;font-size:14px;border:1px solid #bfe3cb;background:#eef8f1;border-radius:18px;padding:5px 11px}
+  .call svg{width:16px;height:16px;stroke:var(--ok)}
+  .attn li{cursor:pointer}
+  .attn .ai{width:30px;height:30px;border-radius:8px;display:flex;align-items:center;justify-content:center;flex:none}
+  .attn .ai svg{width:18px;height:18px}
+  nav.tabs button svg{display:block;width:24px;height:24px;margin:0 auto 2px;stroke:currentColor}
+  nav.tabs button{padding:8px 4px 10px;font-size:11px}
+
+  /* Packing list, in the style of a shop's "My purchases" */
+  .ptabs{display:flex;overflow-x:auto;background:#fff;margin:0 -14px 10px;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:4;scrollbar-width:none}
+  .ptabs::-webkit-scrollbar{display:none}
+  .ptabs button{flex:none;background:none;border:0;border-bottom:3px solid transparent;padding:14px 13px 11px;font:inherit;font-size:15px;color:var(--ink);cursor:pointer;white-space:nowrap}
+  .ptabs button.on{color:var(--accent);border-bottom-color:var(--accent);font-weight:700}
+  .ptabs button small{color:var(--muted);font-size:12px;margin-left:3px}
+  .pkbar{display:flex;gap:8px;margin-bottom:6px}.pkbar select{flex:0 0 42%}
+  .pkmeta{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted);margin-bottom:10px}
+  .pkmeta select{width:auto;padding:5px 8px;font-size:13px}.pkmeta .linkbtn{margin-left:auto;font-size:13px}
+  .pk{background:#fff;border-radius:14px;padding:14px;margin-bottom:10px;border:1px solid var(--line)}
+  .pk .p1{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+  .pk .p1 svg{width:20px;height:20px;stroke:var(--muted)}
+  .pk .p1 b{font-size:16px}
+  .pk .stt{margin-left:auto;font-weight:600;font-size:14px}
+  .pk .stt.wait{color:#b7791f}.pk .stt.rej{color:var(--bad)}.pk .stt.in{color:var(--accent)}.pk .stt.lorry{color:#6b3f91}.pk .stt.camp{color:var(--ok)}.pk .stt.home{color:#666}
+  .pk .p2{display:flex;gap:12px}
+  .pk .thumb{width:64px;height:64px;border-radius:10px;background:#f2f5f7;border:1px solid var(--line);display:flex;align-items:center;justify-content:center;flex:none;flex-direction:column;font-size:11px;color:var(--muted)}
+  .pk .thumb svg{width:26px;height:26px;stroke:var(--muted)}
+  .pk .items{white-space:pre-line;font-size:15px;line-height:1.35}
+  .pk .strip{margin-top:10px;border-radius:10px;padding:10px 12px;font-size:14px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+  .strip.wait{background:#fff8e1;color:#8a6100}.strip.rej{background:#fdeeee;color:var(--bad)}.strip.in{background:#e9f4f8;color:var(--accent)}
+  .strip.lorry{background:#f3ecf9;color:#6b3f91}.strip.camp{background:#eaf6ee;color:var(--ok)}.strip.home{background:#f1f1f1;color:#555}
+  .pk .acts{display:flex;justify-content:flex-end;gap:8px;margin-top:10px}
+
+  .pk .thumb img,.photo img{width:100%;height:100%;object-fit:cover;display:block}
+  .photo{cursor:pointer}
+  .viewer{position:fixed;inset:0;background:#000d;z-index:20;display:flex;align-items:center;justify-content:center;padding:16px}
+  .viewer img{max-width:100%;max-height:100%;border-radius:8px}
+  .btn.primary.danger{background:var(--bad);border-color:var(--bad)}
+  .xl-wrap{overflow:auto;max-height:70vh;border:1px solid var(--line);border-radius:10px;margin-top:10px;background:#fff}
+  table.xl{border-collapse:separate;border-spacing:0;font-size:13px;min-width:760px;width:100%}
+  table.xl th,table.xl td{padding:7px 8px;border-bottom:1px solid #edf1f3;white-space:nowrap;text-align:left;vertical-align:top}
+  table.xl thead th{position:sticky;top:0;background:#f4f7f9;z-index:2;font-size:12px;color:var(--muted)}
+  table.xl thead tr.grp th{top:0;color:var(--ink);font-size:12px;text-transform:uppercase;letter-spacing:.5px}
+  table.xl thead tr.cols th{top:29px}
+  table.xl .sep{border-left:3px solid #cfd8de}
+  table.xl td.item{white-space:normal;min-width:180px;max-width:260px}
+  table.xl tr.miss td{background:#fff4f2}
+  table.xl tr.miss td.sep{color:var(--bad);font-weight:700}
+  table.xl td.ok{color:var(--ok);font-weight:700}
+  /* Frozen Tag column: a fixed width so every browser (Safari too) keeps it the same width as its cells, and a line on its right edge. */
+  table.xl td:first-child,table.xl thead tr.cols th:first-child{position:sticky;left:0;z-index:1;width:116px;min-width:116px;max-width:116px;box-shadow:inset -1px 0 0 #dfe6ea,4px 0 6px -3px rgba(0,0,0,.18)}
+  table.xl thead tr.cols th:first-child{z-index:3;background:#f4f7f9}
+  table.xl td:nth-child(2),table.xl th:nth-child(2){min-width:84px;padding-left:12px}
+  table.xl tbody td:first-child{background:#fff}
+  table.xl tbody tr.miss td:first-child{background:#fff4f2}
+  .uptable{width:100%;border-collapse:collapse;font-size:13px;margin-top:10px}
+  .uptable th,.uptable td{border-bottom:1px solid var(--line);padding:6px 4px;text-align:left;vertical-align:top}
+  .uptable td.bad{color:var(--bad)}
+  .uptable .it{white-space:pre-line}
+  .issue{margin-top:8px;background:#fdeeee;color:var(--bad);border-radius:8px;padding:8px 10px;font-size:13px}
+  .act.look{background:#4a6fa5}
+  .pbar{height:12px;border-radius:6px;background:#e8eef1;overflow:hidden;margin:8px 0 4px}
+  .pbar i{display:block;height:100%;background:var(--ok)}
+  .pct{font-size:30px;font-weight:800}
+  details.grp{border-top:1px solid var(--line);padding:8px 0}
+  details.grp summary{cursor:pointer;font-weight:700;list-style:none;display:flex;justify-content:space-between}
+  details.grp summary::-webkit-details-marker{display:none}
+
+  /* Tags */
+  .subtabs{display:flex;gap:6px;overflow-x:auto;margin-bottom:12px;padding-bottom:2px}
+  .subtabs button{flex:none;border:1px solid var(--line);background:#fff;border-radius:20px;padding:8px 14px;font:inherit;font-size:14px;font-weight:600;color:var(--muted);cursor:pointer}
+  .subtabs button.on{background:var(--ink);border-color:var(--ink);color:#fff}
+  .badge{display:inline-block;min-width:18px;padding:0 5px;border-radius:9px;background:var(--yellow);color:var(--ink);font-size:11px;font-weight:800;margin-left:4px;text-align:center}
+  .preview{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px}
+  .preview .stk{box-shadow:0 0 0 1px #bbb}
+  .reg li{cursor:pointer}
+  .reg input[type=checkbox]{width:22px;height:22px;flex:none}
+  .pilltag{display:inline-block;padding:1px 7px;border-radius:9px;font-size:11px;background:#eef1f3;color:var(--muted);margin-left:6px;font-weight:600}
+  .pilltag.warn{background:#fbeaea;color:var(--bad)}
+  .off .nm{color:var(--muted);text-decoration:line-through}
+  .menu .btn{width:100%;text-align:left;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center}
+  .addrow{display:flex;gap:8px;margin-top:10px}.addrow input{flex:1}
+  .code4{white-space:nowrap;font-family:ui-monospace,Menlo,monospace;font-weight:800;letter-spacing:2px;background:#fff6d6;border:1px solid #f0d77a;border-radius:6px;padding:1px 7px}
+
+  /* Stickers, drawn in real millimetres so they print at true size */
+  .stk{background:#fff;color:#000;overflow:hidden;display:flex;flex-direction:column;align-items:center;font-family:Arial,Helvetica,sans-serif}
+  .stk .qr img,.stk .qr canvas{width:100%!important;height:100%!important;display:block;image-rendering:pixelated}
+  .stk .ttl{white-space:nowrap;line-height:1;text-align:center;width:100%}
+  .stk .ttl b{font-weight:800}
+  .stk-A{width:50mm;height:65mm;padding:4mm 3mm 2mm}
+  .stk-A .qr{width:35mm;height:35mm;margin-top:4mm}
+  .stk-A .cd{font-family:"Courier New",monospace;font-weight:700;font-size:5.2mm;margin-top:3mm}
+  .stk-B{width:29mm;height:45mm;padding:3mm 2mm 1.5mm}
+  .stk-B .qr{width:22mm;height:22mm;margin-top:2.5mm}
+  .stk-B .cd{font-family:"Courier New",monospace;font-weight:700;font-size:3.4mm;margin-top:2mm}
+  .bk{align-items:stretch}
+  .bk .ttl{margin-bottom:1.5mm}
+  .bk .lbl{font-weight:700}
+  .bk .ln{border-bottom:0.3mm solid #000;flex:1}
+  .bk .fld{display:flex;align-items:flex-end;gap:1.5mm}
+  .bk .zones{display:flex;flex-direction:column}
+  .bk .z{display:flex;align-items:center;white-space:nowrap;overflow:hidden}
+  .bk .bx{flex:none;border:0.35mm solid #000;display:inline-block}
+  .bk .items{display:flex;flex-direction:column;flex:1}
+  .bk-A{padding:3mm 3.5mm 3mm}.bk-A .lbl{font-size:3.2mm}.bk-A .fld{height:7mm}
+  .bk-A .zones{margin-top:2.5mm;gap:1.6mm}.bk-A .z{font-size:3mm;gap:1.8mm}.bk-A .bx{width:3.4mm;height:3.4mm}
+  .bk-A .items{margin-top:2.5mm}.bk-A .items > .ln{flex:none;height:6.5mm}
+  .bk-B{padding:2.2mm 2mm 2mm}.bk-B .lbl{font-size:2.3mm}.bk-B .fld{height:5mm;gap:1mm}
+  .bk-B .zones{margin-top:1.6mm;gap:1.1mm}.bk-B .z{font-size:2.1mm;gap:1.2mm}.bk-B .bx{width:2.5mm;height:2.5mm;border-width:0.3mm}
+  .bk-B .items{margin-top:1.6mm}.bk-B .items > .ln{flex:none;height:4.6mm}
+  /* Asset stickers in three sizes: S 29×45 (small items), M 29×62 (standard), L 50×65 (big items). */
+  .stka .cd{font-family:"Courier New",monospace;font-weight:700}
+  .stka .anm{font-weight:700;text-align:center;line-height:1.15;width:100%;word-break:break-word;overflow:hidden}
+  .stka .wl{width:100%}
+  .stka .wl i{display:block;border-bottom:0.3mm solid #000}
+  .stka .adp{margin-top:auto;border-top:0.2mm solid #000;width:100%;text-align:center;padding-top:0.8mm}
+  .stka.S{width:29mm;height:45mm;padding:2.2mm 1.6mm 1.4mm}
+  .stka.S .qr{width:18mm;height:18mm;margin-top:1.2mm}
+  .stka.S .cd{font-size:3.2mm;margin-top:0.8mm}
+  .stka.S .anm{margin-top:1mm;max-height:8.4mm}
+  .stka.S .wl{margin-top:0.8mm}.stka.S .wl i{height:3.8mm}
+  .stka.S .adp{font-size:2mm}
+  .stka.M{width:29mm;height:62mm;padding:2.5mm 1.8mm 2mm}
+  .stka.M .qr{width:22mm;height:22mm;margin-top:1.5mm}
+  .stka.M .cd{font-size:3.6mm;margin-top:1.2mm}
+  .stka.M .anm{margin-top:1.8mm;max-height:19mm}
+  .stka.M .wl{margin-top:1.5mm}.stka.M .wl i{height:4.6mm}
+  .stka.M .adp{font-size:2.3mm}
+  .stka.L{width:50mm;height:65mm;padding:3mm 3mm 2mm}
+  .stka.L .qr{width:28mm;height:28mm;margin-top:1.5mm}
+  .stka.L .cd{font-size:4.6mm;margin-top:1.5mm}
+  .stka.L .anm{margin-top:1.5mm;max-height:14.5mm}
+  .stka.L .wl{margin-top:1mm}.stka.L .wl i{height:4.4mm}
+  .stka.L .adp{font-size:3mm}
+  .asSize{flex:1}
+  #asStkPrev .stk{transform:scale(1.5);transform-origin:top center}
+  #asStkPrev{padding-bottom:var(--pv,32mm)}
+  #stDepts li.deptedit,#stSites li.deptedit,#stZones li.deptedit{display:block;background:#f6f9fa}
+  .sitesw{display:inline-block;width:14px;height:14px;border-radius:4px;border:1.5px solid #333;vertical-align:-2px;margin-right:6px}
+  details.addbox{margin-top:10px}
+  details.addbox>summary{list-style:none;display:inline-block;cursor:pointer;padding:8px 14px;border:1px solid var(--line);border-radius:10px;font-weight:600;font-size:14px;background:#fff}
+  details.addbox>summary::-webkit-details-marker{display:none}
+  details.addbox[open]>summary{margin-bottom:6px;background:var(--bg)}
+  .dlg{position:fixed;inset:0;background:rgba(20,30,38,.45);display:flex;align-items:center;justify-content:center;z-index:1000;padding:20px}
+  .dlg.hidden{display:none}
+  .dlgbox{background:#fff;border-radius:14px;padding:18px;max-width:420px;width:100%;box-shadow:0 10px 40px rgba(0,0,0,.25)}
+  #dlgMsg{margin:0;white-space:pre-line;font-size:16px;line-height:1.4}
+  #dlgIn{margin-top:12px}
+  .tagnudge{background:#fff7e0;border:1px solid #f0d58a;border-radius:10px;padding:10px 12px}
+  /* Asset register: columns on wider screens, two lines on a phone. */
+  #asRows{padding:0 4px}
+  #asRows li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;padding:10px 12px;align-items:center}
+  #asRows li.ashead{font-size:12px;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:.4px;padding-top:12px}
+  #asRows .c{display:none}
+  #asRows li.asrow{cursor:pointer}
+  #asRows li.asrow:hover{background:#f7fafb}
+  #asRows .tg{justify-self:end}
+  @media (min-width:640px){
+    #asRows li{grid-template-columns:minmax(0,1fr) 96px 104px 36px 92px 92px}
+    #asRows .c{display:block}
+    #asRows .sub2{display:none}
+    #asRows .q{text-align:right}
+  }
+  @media (max-width:639px){ #asRows li.ashead{display:none} }
+  .asrow .nm2{font-weight:600}
+  .asrow .cond{font-size:12px;font-weight:700}
+  .asrow .cond.bad{color:var(--bad)}
+  .notag{font-size:12px;color:var(--muted);border:1px dashed var(--line);border-radius:6px;padding:1px 6px;white-space:nowrap}
+  #print-area{display:none}
+  @media print{
+    body{background:#fff}
+    header,main,nav.tabs,.toast,#dlg{display:none!important}
+    #print-area{display:block}
+    #print-area > .stk{page-break-after:always;break-after:page}
+    #print-area > .stk:last-child{page-break-after:auto;break-after:auto}
+  }
+  @media (min-width:760px){ main{max-width:760px} }
+  .toast{position:fixed;left:12px;right:12px;bottom:84px;background:var(--ink);color:#fff;padding:12px 14px;border-radius:10px;font-size:14px;z-index:9;box-shadow:0 6px 20px #0004}
+</style>
+</head>
+<body>
+<header>
+  <h1>WWSC QM</h1>
+  <span class="sync hidden" id="sync"></span>
+  <button id="meBtn" class="hidden"></button>
+</header>
+
+<main>
+  <!-- HOME -->
+  <section id="vHome" class="hidden"></section>
+
+  <div class="demo hidden" id="demoNote">Demo mode: not connected to the Sheet, and nothing is saved. Sign in as <b>Kai</b> PIN <b>1234</b> (Admin), <b>Mei</b> 4444 (Quartermaster), <b>Ali</b> 2222 (Scanner) or <b>Lee</b> 3333 (Logistics). Departments: choose any department, code <b>202626</b>.</div>
+
+  <!-- SIGN IN -->
+  <section id="vLogin" class="hidden">
+    <div class="card">
+      <h2>Sign in</h2>
+      <p class="muted" style="margin-top:-4px">Use the name and PIN your Admin gave you. You stay signed in on this phone for 30 days.</p>
+      <label class="f" for="lName">Name</label><input id="lName" autocomplete="username" autocapitalize="words">
+      <label class="f" for="lPin">PIN</label><input id="lPin" type="password" inputmode="numeric" maxlength="8" autocomplete="current-password">
+      <div style="margin-top:14px"><button class="btn primary big" id="lBtn">Sign in</button></div>
+      <div id="lMsg"></div>
+    </div>
+    <div class="card" id="deptEntry">
+      <h2>Department? Check in your items online</h2>
+      <p class="muted" style="margin-top:-4px">Like online check-in before a flight: list what is in each item before you bring it to the QM counter. Bag drop is then quick.</p>
+      <div class="row">
+        <div><label class="f" for="dDept">Department</label><select id="dDept"></select></div>
+        <div><label class="f" for="dCode">Department code</label><input id="dCode" inputmode="numeric" maxlength="8" placeholder="From QM"></div>
+      </div>
+      <div style="margin-top:12px"><button class="btn big" id="dBtn">Start online check-in</button></div>
+      <div id="dMsg"></div>
+    </div>
+  </section>
+
+  <!-- DEPARTMENT: ONLINE CHECK-IN -->
+  <section id="vDept" class="hidden">
+    <div class="pass" id="deptPass"></div>
+    <div id="deptBoxes"></div>
+    <button class="btn primary big" id="dAdd">+ Add an item</button>
+    <button class="btn big" id="dUpload" style="margin-top:8px">Upload a list from a spreadsheet</button>
+    <div class="card hidden" id="upForm" style="margin-top:12px">
+      <h2>Upload a list</h2>
+      <ol class="rules" style="padding-left:18px;margin-top:0">
+        <li>Download the template. Fill in one row per item. Put several items in one cell, separated by <b>;</b> or on new lines.</li>
+        <li>Copy the rows, heading row included, and paste them below. Or choose the file (.csv or .xlsx).</li>
+        <li>Check the preview, then <b>Save all</b>. The items then wait for the QM counter.</li>
+      </ol>
+      <button class="btn" id="upTpl">Download template</button>
+      <label class="f" for="upPaste">Paste rows here</label>
+      <textarea id="upPaste" placeholder="Typeplaceholder="Items&#9;Pieces&#9;Size&#9;Going to&#9;Zone&#9;Fragile&#9;Packed by&#9;Note"#9;Itemsplaceholder="Items&#9;Pieces&#9;Size&#9;Going to&#9;Zone&#9;Fragile&#9;Packed by&#9;Note"#9;Piecesplaceholder="Items&#9;Pieces&#9;Size&#9;Going to&#9;Zone&#9;Fragile&#9;Packed by&#9;Note"#9;Sizeplaceholder="Items&#9;Pieces&#9;Size&#9;Going to&#9;Zone&#9;Fragile&#9;Packed by&#9;Note"#9;Going toplaceholder="Items&#9;Pieces&#9;Size&#9;Going to&#9;Zone&#9;Fragile&#9;Packed by&#9;Note"#9;Zoneplaceholder="Items&#9;Pieces&#9;Size&#9;Going to&#9;Zone&#9;Fragile&#9;Packed by&#9;Note"#9;Fragileplaceholder="Items&#9;Pieces&#9;Size&#9;Going to&#9;Zone&#9;Fragile&#9;Packed by&#9;Note"#9;Longplaceholder="Items&#9;Pieces&#9;Size&#9;Going to&#9;Zone&#9;Fragile&#9;Packed by&#9;Note"#9;Packed byplaceholder="Items&#9;Pieces&#9;Size&#9;Going to&#9;Zone&#9;Fragile&#9;Packed by&#9;Note"#9;Note"></textarea>
+      <label class="f" for="upFile">…or choose a file</label>
+      <input type="file" id="upFile" accept=".csv,.tsv,.txt,.xlsx,.xls">
+      <div id="upPrev"></div>
+      <div class="row" style="margin-top:12px"><button class="btn" id="upCancel">Cancel</button><button class="btn primary" id="upSave" disabled>Save all</button></div>
+      <div id="upMsg"></div>
+    </div>
+    <div class="card hidden" id="boxForm" style="margin-top:12px">
+      <h2 id="bfTitle">Add an item</h2>
+      <label class="f" for="bfType">Type</label>
+      <select id="bfType"><option>Box/Bag</option><option value="Bundle">Bundle (sticks, poles, wood)</option><option>Loose item</option><option>Equipment</option></select>
+      <label class="f" for="bfItems">What is it / what's inside? One thing per line</label>
+      <textarea id="bfItems" placeholder="20 life jackets&#10;5 helmets&#10;1 throw rope"></textarea>
+      <div class="row">
+        <div><label class="f" for="bfPieces">How many pieces?</label><input id="bfPieces" type="number" min="1" value="1"><small class="muted">Items or bags tied together as one</small></div>
+        <div><label class="f" for="bfSize">Size</label><select id="bfSize"><option value="S">S · one person, one hand</option><option value="M" selected>M · one person, two hands</option><option value="L">L · needs two people</option><option value="XL">XL · bigger than a table top</option></select></div>
+      </div>
+      <div class="row">
+        <div><label class="f" for="bfTo">Going to</label><select id="bfTo"></select></div>
+        <div><label class="f" for="bfZone">Zone at camp</label><select id="bfZone"></select></div>
+      </div>
+      <label class="f" for="bfBy">Packed by</label><input id="bfBy" maxlength="40" placeholder="Your name">
+      <div class="checks" style="margin-top:8px"><label><input type="checkbox" id="bfFragile"><span>Fragile<small>Glass, electronics, anything that breaks if dropped</small></span></label><label><input type="checkbox" id="bfLong"><span>Long (over 2 m)<small>Poles, planks, pipes</small></span></label></div>
+      <label class="f" for="bfNote">Note for QM (optional)</label><input id="bfNote" maxlength="200" placeholder="e.g. Keep upright, needed first at camp">
+      <div class="row" style="margin-top:14px"><button class="btn" id="bfCancel">Cancel</button><button class="btn primary" id="bfSave">Save item</button></div>
+      <div id="bfMsg"></div>
+    </div>
+    <div class="card" style="margin-top:12px">
+      <h2>Packing rules</h2>
+      <ul class="rules">
+        <li>Seal every item with tape. One department per item.</li>
+        <li>Write your department name on the item.</li>
+        <li>No loose knives, gas or fuel inside. Hand them to QM separately.</li>
+        <li>Two people must be able to lift it.</li>
+        <li>Mark fragile items, and tell QM at the counter.</li>
+      </ul>
+    </div>
+    <button class="btn" id="dOut" style="width:100%">Sign out</button>
+  </section>
+
+  <!-- QM: CHECK-IN COUNTER -->
+  <section id="vCheck" class="hidden">
+    <div id="listView">
+      <div class="ptabs" id="pkTabs"></div>
+      <div class="pkbar">
+        <select id="pkDept"></select>
+        <input id="pkQ" placeholder="Search items or tag">
+      </div>
+      <div class="pkmeta"><span>Counter at</span><select id="pkAt"></select><button class="linkbtn" id="pkBoard">By department</button></div>
+      <div id="pkList"></div>
+      <button class="btn big" id="pkWalk">+ Walk-in item (not pre-filled)</button>
+    </div>
+    <div id="boardView" class="hidden">
+      <div class="ctx"><div class="what"><b>Departures board</b></div><button class="btn sm" id="bdBack">Packing list</button></div>
+      <div class="card">
+        <div class="row" style="align-items:flex-end">
+          <div><label class="f" for="ckAt" style="margin-top:0">Counter at</label><select id="ckAt"></select></div>
+          <div style="flex:0 0 auto"><button class="btn" id="ckFind">Find a tag</button></div>
+        </div>
+      </div>
+      <div class="tiles" id="ckTiles" style="margin-bottom:12px"></div>
+      <table class="board" id="ckBoard"></table>
+      <p class="muted">Tap a department when they arrive at the counter.</p>
+    </div>
+    <div id="counterView" class="hidden">
+      <div class="ctx"><div class="what" id="cvHead"></div><button class="btn sm" id="cvBack">Board</button></div>
+      <div id="cvBoxes"></div>
+      <button class="btn big" id="cvWalk">+ Walk-in item (not pre-filled)</button>
+    </div>
+    <div id="dropView" class="hidden">
+      <div class="ctx"><div class="what" id="dvHead"></div><button class="btn sm" id="dvBack">Back</button></div>
+      <div class="card">
+        <h2>1. The item</h2>
+        <div id="dvDeptRow"><label class="f" for="dvDept">Department</label><select id="dvDept"></select></div>
+        <label class="f" for="dvType">Type</label>
+        <select id="dvType"><option>Box/Bag</option><option>Bundle</option><option>Loose item</option><option>Equipment</option></select>
+        <label class="f" for="dvItems">What is it / what's inside</label><textarea id="dvItems" placeholder="e.g. 12 bamboo poles, 3 m"></textarea>
+        <div class="row">
+          <div><label class="f" for="dvPieces">Pieces</label><input id="dvPieces" type="number" min="1"></div>
+          <div><label class="f" for="dvSize">Size</label><select id="dvSize"><option>S</option><option>M</option><option>L</option><option>XL</option></select></div>
+        </div>
+        <div class="row">
+          <div><label class="f" for="dvTo">Going to</label><select id="dvTo"></select></div>
+          <div><label class="f" for="dvZone">Zone</label><select id="dvZone"></select></div>
+        </div>
+        <div class="row">
+          <div><label class="f" for="dvBy">Handed in by</label><input id="dvBy" maxlength="40"></div>
+          <div><label class="f" for="dvReturn">Return to</label><select id="dvReturn"></select></div>
+        </div>
+        <div class="checks"><label><input type="checkbox" id="dvFragile"><span>Fragile</span></label><label><input type="checkbox" id="dvLong"><span>Long (over 2 m)<small>Needs floor space on the lorry</small></span></label></div>
+        <label class="f" for="dvNote">Note</label><input id="dvNote" maxlength="200">
+      </div>
+      <div class="card">
+        <h2>2. Inspect</h2>
+        <div class="checks" id="dvChecks"></div>
+        <div id="dvIssueRow" class="hidden">
+          <label class="f" for="dvIssue" style="color:var(--bad)">Not all checks passed. What is wrong? Write it to check in anyway.</label>
+          <textarea id="dvIssue" maxlength="300" placeholder="e.g. Item not taped: department will tape it before loading"></textarea>
+        </div>
+      </div>
+      <div class="card">
+        <h2>3. Tag it</h2>
+        <p class="muted" style="margin-top:-4px" id="dvTagHint"></p>
+        <div class="typed" style="margin-top:0"><input id="dvTag" placeholder="Scan or type the tag code" autocomplete="off" autocapitalize="characters"><button class="btn" id="dvCam">Scan</button></div>
+        <div class="camsm hidden" id="dvCamBox"><video id="video2" playsinline muted></video><div class="camMsg hidden" id="camMsg2" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#fff;text-align:center;padding:12px"></div></div>
+        <div style="margin-top:8px"><button class="linkbtn" id="dvNew">Use the next new tag</button></div>
+        <div id="dvTagMsg"></div>
+      </div>
+      <div class="card">
+        <h2>4. Photo <span class="muted" style="font-weight:400">(optional)</span></h2>
+        <p class="muted" style="margin-top:-4px">A photo of the item (open box, bundle or equipment), so others can recognise it and see how it arrived.</p>
+        <div style="display:flex;gap:12px;align-items:center">
+          <div class="thumb" id="dvPhotoPrev" style="width:84px;height:84px;border-radius:10px;background:#f2f5f7;border:1px solid var(--line);overflow:hidden;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:12px;flex:none">No photo</div>
+          <div><label class="btn" for="dvPhoto" style="display:inline-block">Take or choose photo</label>
+          <input type="file" id="dvPhoto" accept="image/*" capture="environment" style="display:none">
+          <button class="linkbtn hidden" id="dvPhotoRm" style="display:block;margin-top:8px">Remove photo</button></div>
+        </div>
+      </div>
+      <button class="btn primary big" id="dvIn">Check in</button>
+      <button class="btn big" id="dvRej" style="margin-top:8px;color:var(--bad)">Reject: needs repacking</button>
+      <div id="dvMsg"></div>
+    </div>
+    <div id="doneView" class="hidden"></div>
+  </section>
+
+  <!-- SET UP A SCANNING SESSION -->
+  <section id="vSetup" class="hidden">
+    <div class="card" style="display:flex;align-items:center;gap:12px">
+      <div class="grow"><b>Just checking an item?</b><div class="sub">Scan a tag to see what it is and where it should go. Nothing is recorded.</div></div>
+      <button class="btn" id="lookBtn" style="flex:none">Look up</button>
+    </div>
+    <div class="card">
+      <h2>1. Which lorry?</h2>
+      <div class="pick" id="tripPick"></div>
+    </div>
+    <div class="card" id="stopCard">
+      <h2>2. Where are you?</h2>
+      <div class="chips" id="stopPick"></div>
+    </div>
+    <div class="card" id="actCard">
+      <h2>3. Loading or unloading?</h2>
+      <div class="seg"><button data-act="Load" class="load">LOAD</button><button data-act="Unload" class="unload">UNLOAD</button></div>
+      <p class="muted" id="actHint" style="margin-bottom:0"></p>
+    </div>
+    <button class="btn primary big" id="goBtn">Start scanning</button>
+  </section>
+
+  <!-- SCAN -->
+  <section id="vScan" class="hidden">
+    <div class="ctx">
+      <div class="what" id="ctxText"></div>
+      <span class="act" id="ctxAct"></span>
+      <button class="btn sm" id="changeBtn">Change</button>
+    </div>
+    <div class="cam" id="cam">
+      <video id="video" playsinline muted></video>
+      <div class="frame"></div>
+      <div class="camMsg hidden" id="camMsg"></div>
+    </div>
+    <div class="result" id="result"><div class="info">Point the camera at a tag's QR code.</div></div>
+    <div class="counts">
+      <div><b id="cOn">0</b><span>on this lorry</span></div>
+      <div><b id="cHere">0</b><span id="cHereLbl">loaded here</span></div>
+      <div><b id="cWait">0</b><span>waiting to send</span></div>
+    </div>
+    <div class="typed"><input id="typed" placeholder="Type a code, e.g. NMD-0021" autocomplete="off" autocapitalize="characters"><button class="btn" id="typedBtn">Add</button></div>
+    <div class="demoCodes hidden" id="demoCodes"></div>
+    <div class="tools">
+      <button class="btn" id="undoBtn">Undo last</button>
+      <button class="btn" id="camBtn">Pause camera</button>
+    </div>
+    <div class="card" style="margin-top:12px">
+      <h2 style="margin-bottom:4px">This phone's scans</h2>
+      <ul class="list" id="recent"></ul>
+    </div>
+  </section>
+
+  <!-- TRIPS -->
+  <section id="vTrips" class="hidden">
+    <div id="tripList"></div>
+    <button class="btn primary big" id="newTripBtn">New trip</button>
+    <div class="card hidden" id="tripForm" style="margin-top:12px">
+      <h2 id="tfTitle">New trip</h2>
+      <label class="f" for="tfName">Name</label><input id="tfName" placeholder="Lorry 1" maxlength="40">
+      <div class="row">
+        <div><label class="f" for="tfLorry">Lorry plate</label><input id="tfLorry" maxlength="20"></div>
+        <div><label class="f" for="tfDriver">Driver</label><input id="tfDriver" maxlength="40"></div>
+      </div>
+      <label class="f" for="tfPhone">Driver's phone</label><input id="tfPhone" type="tel" inputmode="tel" maxlength="20" placeholder="012-345 6789">
+      <div class="row">
+        <div><label class="f" for="tfDate">Date</label><input id="tfDate" type="date"></div>
+        <div><label class="f" for="tfTime">Leaves at</label><input id="tfTime" type="time"></div>
+      </div>
+      <label class="f">Direction</label>
+      <div class="seg" id="tfDir"><button data-dir="Out" class="load on">To camp</button><button data-dir="Home" class="unload">Back home</button></div>
+      <label class="f">Route: tap the stops in order</label>
+      <div class="chips routeEdit" id="tfRoute"></div>
+      <p class="muted" style="margin:8px 0 4px">Add a stop:</p>
+      <div class="chips" id="tfStops"></div>
+      <div class="row" style="margin-top:14px">
+        <button class="btn" id="tfCancel">Cancel</button>
+        <button class="btn primary" id="tfSave">Save trip</button>
+      </div>
+      <div id="tfMsg"></div>
+    </div>
+  </section>
+
+  <!-- REPORT -->
+  <section id="vReport" class="hidden">
+    <div id="reconView"></div>
+    <details class="card" id="tripDetails" style="padding:0">
+    <summary style="padding:14px;cursor:pointer;list-style:none;display:flex;justify-content:space-between"><span><b>Trip details</b><br><span class="sub">One lorry: % unloaded, by stop, flagged scans, who scanned</span></span><span class="sub">›</span></summary>
+    <div id="tripRepView" style="padding:0 14px 14px">
+    <div>
+      <div class="row" style="align-items:flex-end">
+        <div><label class="f" for="repTrip" style="margin-top:0">Trip</label><select id="repTrip"></select></div>
+        <div style="flex:0 0 auto"><button class="btn" id="repBtn">Refresh</button></div>
+      </div>
+      <div id="repMsg"></div>
+    </div>
+    <div id="repBody"></div>
+    </div>
+    </details>
+  </section>
+
+  <!-- ASSETS -->
+  <section id="vAssets" class="hidden">
+    <div id="asProgress"></div>
+    <div class="subtabs" id="asTabs">
+      <button data-t="list" class="on">Register</button>
+      <button data-t="scan">Scan</button>
+      <button data-t="import">Import</button>
+      <button data-t="blank">Blank stickers</button>
+    </div>
+    <div id="asLink" class="msg ok hidden"></div>
+
+    <div id="asList">
+      <button class="btn primary big" id="asAdd" style="width:100%;margin-bottom:12px">+ Add an item</button>
+      <div class="card">
+        <input id="asQ" placeholder="Search a name, code, note or old ID">
+        <div class="row" style="margin-top:8px">
+          <select id="asFDept"><option value="">All departments</option></select>
+          <select id="asFLoc"><option value="">All places</option></select>
+        </div>
+        <div class="row" style="margin-top:8px">
+          <select id="asFKind"><option value="">Tracked and counted</option><option>Tracked</option><option>Counted</option></select>
+          <select id="asFTag"><option value="">Tagged or not</option><option value="no">No tag yet</option><option value="yes">Tagged</option></select>
+          <select id="asFCond"><option value="">Any condition</option></select>
+        </div>
+        <div class="row" style="margin-top:10px;align-items:center">
+          <span class="muted grow" id="asCount"></span>
+          <button class="btn sm" id="asPrintMany" disabled>Tag and print</button>
+        </div>
+        <div class="row" style="margin-top:8px;align-items:center"><label class="f" for="asSizeR" style="margin:0;flex:none">Sticker size</label><select class="asSize" id="asSizeR" aria-label="Sticker size"><option value="S">Small 29 × 45 mm</option><option value="M">Standard 29 × 62 mm</option><option value="L">Large 50 × 65 mm</option></select>
+        </div>
+      </div>
+      <ul class="list card" id="asRows"></ul>
+    </div>
+
+    <div id="asEdit" class="hidden">
+      <div class="card">
+        <div class="row" style="align-items:center"><h2 class="grow" id="asEdTitle" style="margin:0">Item</h2><button class="btn sm" id="asBack">‹ Back</button></div>
+        <div id="asEdTag" style="margin-top:10px"></div>
+        <div id="asParts">
+          <label class="f" for="asBase">What is it?</label><input id="asBase" maxlength="60" placeholder="e.g. Wood plank, Tarp, Walkie-talkie">
+          <div class="row">
+            <div><label class="f" for="asSize">Size or measurement</label><input id="asSize" maxlength="40" placeholder="e.g. 3 m, 2 m × 2 m, 120 W"></div>
+            <div><label class="f" for="asDetail">Colour, brand or model</label><input id="asDetail" maxlength="40" placeholder="e.g. blue, Motorola M3"></div>
+          </div>
+        </div>
+        <label class="f" for="asName" id="asNameLbl">Name on the sticker</label><input id="asName" maxlength="120" placeholder="e.g. Tarp, 2 m × 2 m, blue">
+        <p class="muted" id="asNameHint" style="margin:4px 0 0">Filled in from the boxes above. Change it however you like. Be exact: size, colour and model help people find the right one.</p>
+        <div class="row">
+          <div><label class="f" for="asKind">Kind</label><select id="asKind"><option value="Tracked">Tracked: one thing, own tag</option><option value="Counted">Counted: a group, one tag on its bin</option></select></div>
+          <div id="asQtyBox"><label class="f" for="asQty">Quantity</label><input id="asQty" type="number" min="0" max="100000" value="1"></div>
+        </div>
+        <div class="row">
+          <div><label class="f" for="asDept">Department</label><select id="asDept"></select></div>
+          <div><label class="f" for="asLoc">Place</label><select id="asLoc"></select></div>
+        </div>
+        <label class="f" for="asCond">Condition</label><select id="asCond"></select>
+        <label class="f" for="asNotes">Notes</label><textarea id="asNotes" rows="2" maxlength="300" placeholder="e.g. Battery weak; with speaker stand"></textarea>
+        <label class="f">Photo (optional)</label>
+        <div class="row" style="align-items:center">
+          <div id="asPhotoPrev" class="photo" style="width:64px;height:64px;border-radius:8px;overflow:hidden;flex:none;background:#eef2f4;display:flex;align-items:center;justify-content:center;font-size:11px;color:var(--muted)">No photo</div>
+          <label class="btn sm" style="flex:none">Take photo<input id="asPhoto" type="file" accept="image/*" capture="environment" class="hidden"></label>
+        </div>
+        <div class="row" style="margin-top:12px;align-items:center"><label class="f" for="asSizeE" style="margin:0;flex:none">Sticker size</label><select class="asSize" id="asSizeE" aria-label="Sticker size"><option value="S">Small 29 × 45 mm</option><option value="M">Standard 29 × 62 mm</option><option value="L">Large 50 × 65 mm</option></select></div>
+        <div id="asStkPrev" class="preview" style="display:flex;justify-content:center;margin-top:12px"></div>
+        <button class="btn primary big" id="asSavePrint" style="margin-top:12px">Save and print sticker</button>
+        <button class="btn big" id="asSave" style="margin-top:8px">Save</button>
+        <div id="asMsg"></div>
+        <p class="muted" id="asEdInfo"></p>
+      </div>
+      <div class="card" id="asMoveCard">
+        <h2>Move to another place</h2>
+        <div class="row">
+          <div><label class="f" for="asMvTo">To</label><select id="asMvTo"></select></div>
+          <div id="asMvQtyBox"><label class="f" for="asMvQty">How many</label><input id="asMvQty" type="number" min="1"></div>
+        </div>
+        <label class="f" for="asMvNote">Note (optional)</label><input id="asMvNote" maxlength="200" placeholder="e.g. For Murni Decor Hut">
+        <button class="btn" id="asMvBtn" style="margin-top:10px">Move</button>
+        <div id="asMvMsg"></div>
+      </div>
+    </div>
+
+    <div id="asScan" class="hidden">
+      <div class="card">
+        <p class="muted" id="asScanHint" style="margin-top:0">Scan an asset sticker to see the item, move it, or link a blank sticker to an item.</p>
+        <div class="camsm" id="asCamBox"><video id="video3" playsinline muted></video><div class="camMsg hidden" id="camMsg3" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#fff;text-align:center;padding:12px"></div></div>
+        <div class="row" style="margin-top:8px"><input id="asCode" placeholder="Or type a code, e.g. QM-0012" autocapitalize="characters"><button class="btn" id="asCodeGo" style="flex:none">Go</button></div>
+        <button class="btn" id="asCamBtn" style="margin-top:8px">Start camera</button>
+        <div id="asScanRes"></div>
+      </div>
+    </div>
+
+    <div id="asImport" class="hidden">
+      <div class="card">
+        <h2>Import from a spreadsheet</h2>
+        <p class="muted">Columns: <b>Name</b>, <b>Kind</b> (Tracked or Counted), <b>Quantity</b>, <b>Department</b>, <b>Location</b>, <b>Condition</b>, <b>Notes</b>, <b>Old ID</b>. Copy the rows with the headings and paste, or choose a .xlsx or .csv file. Importing the same rows twice adds nothing. A Tracked row with quantity 3 becomes 3 items.</p>
+        <label class="btn sm">Choose a file<input id="asFile" type="file" accept=".csv,.tsv,.txt,.xlsx,.xls" class="hidden"></label>
+        <textarea id="asPaste" rows="5" placeholder="Paste here" style="margin-top:8px"></textarea>
+        <div id="asPrev"></div>
+        <button class="btn primary big" id="asImpBtn" disabled style="margin-top:10px">Import</button>
+        <div id="asImpMsg"></div>
+      </div>
+    </div>
+
+    <div id="asBlank" class="hidden">
+      <div class="card">
+        <h2>Blank stickers</h2>
+        <p class="muted">Print a stack of codes to carry around. Stick one on an item, then scan it in <b>Scan</b> and choose the item it belongs to.</p>
+        <div class="row">
+          <div><label class="f" for="asBDept">Department</label><select id="asBDept"></select></div>
+          <div><label class="f" for="asBQty">How many</label><input id="asBQty" type="number" min="1" max="100" value="10"></div>
+        </div>
+        <label class="f" for="asSizeB">Sticker size</label><select class="asSize" id="asSizeB" aria-label="Sticker size"><option value="S">Small 29 × 45 mm</option><option value="M">Standard 29 × 62 mm</option><option value="L">Large 50 × 65 mm</option></select>
+        <button class="btn primary big" id="asBBtn" style="margin-top:10px">Set aside and print</button>
+        <div id="asBMsg"></div>
+        <p class="muted">Paper size in the print window: <b>Small</b> 29 × 45 mm and <b>Standard</b> 29 × 62 mm on the 29 mm roll (DK-22210) or DK-11209 labels; <b>Large</b> 50 × 65 mm on the 50 mm roll. Scale 100%.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- PROBLEMS -->
+  <section id="vProblems" class="hidden">
+    <div class="card">
+      <h2>Changed by the server</h2>
+      <p class="muted" style="margin-top:-4px">The phone answers at once; the server has the final say. These scans got a different answer from the server, usually because another phone scanned the tag first.</p>
+      <ul class="list" id="probList"></ul>
+      <button class="btn" id="probClear" style="margin-top:10px">Clear this list</button>
+    </div>
+  </section>
+
+  <!-- ME -->
+  <!-- TAGS -->
+  <section id="vTags" class="hidden">
+    <div class="subtabs" id="tgTabs">
+      <button data-t="create" class="on">Create</button>
+      <button data-t="queue">Print queue<span class="badge hidden" id="tgQBadge">0</span></button>
+      <button data-t="reg">Tag register</button>
+      <button data-t="back">Back stickers</button>
+    </div>
+    <div id="tgCreate">
+      <div class="card">
+        <h2>Create new tags</h2>
+        <label class="f">Camp site (tag colour)</label>
+        <div class="pick" id="tgSite"></div>
+        <label class="f">Tag size</label>
+        <div class="row" id="tgSize">
+          <button class="opt on" data-size="A"><b>Tag A</b><small>58×100 mm tag · 50 mm roll (DK-22223)</small></button>
+          <button class="opt" data-size="B"><b>Tag B</b><small>36×65 mm tag · 29 mm roll (DK-22210)</small></button>
+        </div>
+        <div class="row">
+          <div><label class="f" for="tgQty">How many</label><input id="tgQty" type="number" min="1" max="200" value="10"></div>
+          <div><label class="f" for="tgNote">Note (optional)</label><input id="tgNote" maxlength="200" placeholder="e.g. Batch for 2026"></div>
+        </div>
+        <p class="muted" id="tgHint"></p>
+        <button class="btn primary big" id="tgCreateBtn">Create 10 tags</button>
+        <div id="tgMsg"></div>
+        <div class="preview" id="tgNew"></div>
+      </div>
+      <p class="muted">Tags are reusable and carry only their code. What is in an item is recorded at check-in.</p>
+    </div>
+    <div id="tgQueue" class="hidden"></div>
+    <div id="tgReg" class="hidden">
+      <div class="card">
+        <input id="tgQ" placeholder="Search a code or note">
+        <div class="row" style="margin-top:8px">
+          <select id="tgFSite"><option value="">All sites</option></select>
+          <select id="tgFSize"><option value="">All sizes</option><option>A</option><option>B</option></select>
+          <select id="tgFStatus"><option value="">All statuses</option></select>
+        </div>
+        <select id="tgFDept" style="margin-top:8px"><option value="">Any department</option></select>
+        <label class="muted" style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" id="tgFUnp" style="width:auto"> Not printed yet</label>
+        <div class="row" style="margin-top:10px;align-items:center">
+          <span class="muted" id="tgCount"></span>
+          <button class="btn sm" id="tgSelAll" style="flex:0 0 auto">Select all shown</button>
+          <button class="btn sm primary" id="tgQueueSel" style="flex:0 0 auto" disabled>Add to print queue</button>
+        </div>
+      </div>
+      <div class="card"><ul class="list reg" id="tgList"></ul></div>
+      <div class="card hidden" id="tgEdit">
+        <h2>Edit <span class="mono" id="teCode"></span></h2>
+        <div class="row">
+          <div><label class="f" for="teStatus">Status</label><select id="teStatus"></select></div>
+          <div><label class="f" for="teAsset">Asset ID</label><input id="teAsset" maxlength="40"></div>
+        </div>
+        <label class="f" for="teNote">Tag note</label><input id="teNote" maxlength="200">
+        <div id="teBox"></div>
+        <p class="muted" id="teMeta"></p>
+        <div class="row"><button class="btn" id="teClose">Close</button><button class="btn" id="teQueue">Reprint</button><button class="btn primary" id="teSave">Save</button></div>
+        <div id="teMsg"></div>
+      </div>
+    </div>
+    <div id="tgBack" class="hidden">
+      <div class="card">
+        <h2>Back stickers</h2>
+        <p class="muted" style="margin-top:-4px">For the back of each tag: Dept, a tick box for each zone, and Item, written with a marker. They carry no code, so print any number. Zones come from Settings.</p>
+        <div class="row">
+          <div><label class="f" for="bkSite">Camp site</label><select id="bkSite"></select></div>
+          <div><label class="f" for="bkSize">Tag size</label><select id="bkSize"><option value="A">Tag A (50 mm)</option><option value="B">Tag B (29 mm)</option></select></div>
+          <div><label class="f" for="bkQty">How many</label><input id="bkQty" type="number" min="1" max="200" value="10"></div>
+        </div>
+        <button class="btn primary big" id="bkPrint" style="margin-top:12px">Print back stickers</button>
+        <div id="bkMsg"></div>
+        <div class="preview" id="bkPrev"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SETTINGS -->
+  <section id="vSettings" class="hidden">
+    <div class="card">
+      <h2>Camp</h2>
+      <label class="f" for="stCamp">Camp name</label>
+      <input id="stCamp" maxlength="40" placeholder="WWSC 2026">
+      <label class="muted" style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" id="stPack" style="width:auto"> Use the packing list: items must be checked in at QM before loading</label>
+      <p class="muted">A new camp name starts a fresh packing list. The old camp's items stay in the Sheet as history.</p>
+      <button class="btn primary" id="stCampSave">Save camp</button>
+      <div id="stCampMsg"></div>
+    </div>
+    <div class="card">
+      <h2>Departments and check-in codes</h2>
+      <p class="muted" style="margin-top:-4px">Give each department head their code for online check-in. Tap <b>Edit</b> to change a department's name, check-in code, or <b>asset sticker prefix</b> (the letters, as in ACT-0012).</p>
+      <ul class="list" id="stDepts"></ul>
+      <details class="addbox" id="stDeptAdd"><summary>+ Add a department</summary>
+        <div class="addrow"><input id="stNewDept" maxlength="40" placeholder="Department name"><button class="btn primary" id="stAddDept">Add</button></div>
+        <p class="muted" style="margin:6px 0 0">It gets a check-in code and a sticker prefix by itself. Tap Edit afterwards to change them.</p>
+      </details>
+      <div id="stDeptMsg"></div>
+    </div>
+    <div class="card">
+      <h2>Camp sites</h2>
+      <p class="muted" style="margin-top:-4px">Each site's letters start its tags (NMD-0001) and are its lorry stop. The letters can't change once tags or trips use them. <b>Remove</b> hides a site that already has history.</p>
+      <ul class="list" id="stSites"></ul>
+      <details class="addbox" id="stSiteAdd"><summary>+ Add a camp site</summary>
+        <div class="row" style="margin-top:8px">
+          <div><label class="f" for="snName">Name</label><input id="snName" maxlength="40" placeholder="e.g. Gopeng River Lodge"></div>
+          <div style="flex:0 0 26%"><label class="f" for="snPre">Letters</label><input id="snPre" maxlength="4" placeholder="GRL" autocapitalize="characters"></div>
+        </div>
+        <label class="f" for="snCol">Sticker colour</label><select id="snCol"></select>
+        <button class="btn primary" id="snSave" style="margin-top:10px">Add camp site</button>
+      </details>
+      <div id="stSiteMsg"></div>
+    </div>
+    <div class="card">
+      <h2>Drop-off zones</h2>
+      <p class="muted" style="margin-top:-4px">Where items are dropped off at each camp site, and the tick boxes on the back stickers. Up to 6 per site. A renamed zone is carried over to the items going there.</p>
+      <div class="chips" id="stZoneSite"></div>
+      <ul class="list" id="stZones" style="margin-top:8px"></ul>
+      <details class="addbox" id="stZoneAdd"><summary>+ Add a drop-off zone</summary>
+        <div class="addrow"><input id="stNewZone" maxlength="40" placeholder="e.g. Boat House"><button class="btn primary" id="stAddZone">Add</button></div>
+      </details>
+      <div id="stZoneMsg"></div>
+    </div>
+    <div class="card">
+      <h2>Team</h2>
+      <p class="muted" style="margin-top:-4px"><b>Admin</b>: the HoD, everything including Settings. <b>Quartermaster</b>: tags, check-in, assets and scanning, but not Settings. <b>Scanner</b>: helpers who scan lorries and look things up. <b>Logistics</b>: trips and reports. Give each person their PIN in person.</p>
+      <ul class="list" id="stTeam"></ul>
+      <details class="addbox" id="stTeamAdd"><summary id="tmSum">+ Add a team member</summary>
+      <div class="row">
+        <div><label class="f" for="tmName">Name</label><input id="tmName" maxlength="40"></div>
+        <div><label class="f" for="tmRole">Role</label><select id="tmRole"><option>Scanner</option><option>Quartermaster</option><option>Logistics</option><option>Admin</option></select></div>
+      </div>
+      <div class="row">
+        <div><label class="f" for="tmPin">PIN (4–8 digits)</label><input id="tmPin" inputmode="numeric" maxlength="8" placeholder="Required for someone new"></div>
+        <div style="display:flex;align-items:flex-end"><label class="muted" style="display:flex;gap:8px;align-items:center;padding-bottom:12px"><input type="checkbox" id="tmActive" checked style="width:auto"> Can sign in</label></div>
+      </div>
+      <div class="row" style="margin-top:10px"><button class="btn" id="tmClear">Cancel</button><button class="btn primary" id="tmSave">Save</button></div>
+      </details>
+      <div id="stTeamMsg"></div>
+    </div>
+    <div class="card">
+      <h2>Places (lorry stops)</h2>
+      <p class="muted" style="margin-top:-4px">Storerooms and other stops. Camp sites are added in <b>Camp sites</b> above and appear here by themselves.</p>
+      <ul class="list" id="stLocs"></ul>
+      <details class="addbox" id="stLocAdd"><summary id="plSum">+ Add a place</summary>
+      <div class="row">
+        <div style="flex:0 0 90px"><label class="f" for="plId">ID</label><input id="plId" maxlength="6" placeholder="CEN"></div>
+        <div><label class="f" for="plName">Name</label><input id="plName" maxlength="40" placeholder="Central"></div>
+      </div>
+      <label class="f" for="plKind">Kind</label><select id="plKind"><option>Storeroom</option><option>Camp site</option></select>
+      <div class="row" style="margin-top:10px"><button class="btn" id="plCancel">Cancel</button><button class="btn primary" id="plSave">Save</button></div>
+      </details>
+      <div id="stLocMsg"></div>
+    </div>
+  </section>
+
+  <!-- MORE -->
+  <section id="vMe" class="hidden">
+    <div class="card">
+      <h2 id="meName"></h2>
+      <p class="muted" id="meInfo"></p>
+      <button class="btn" id="syncBtn">Sync now</button>
+      <button class="btn" id="outBtn" style="margin-left:6px">Sign out</button>
+      <div id="meMsg"></div>
+    </div>
+    <div class="card menu" id="moreMenu">
+      <button class="btn" data-go="report" id="mReport">Trip reports <span>›</span></button>
+      <button class="btn" data-go="tags" id="mTags">Tags: create, print, register <span>›</span></button>
+      <button class="btn" data-go="assets" id="mAssets">Assets: register, tag, move <span>›</span></button>
+      <button class="btn" data-go="settings" id="mSettings">Settings <span>›</span></button>
+      <button class="btn" data-go="problems" id="mProb">Problems <span>›</span></button>
+    </div>
+  </section>
+</main>
+
+<nav class="tabs hidden" id="tabs">
+  <button data-v="home" id="tabHome"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Home</button>
+  <button data-v="check" id="tabCheck" class="hidden"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7.5 12 3l9 4.5v9L12 21l-9-4.5z"/><path d="m3 7.5 9 4.5 9-4.5M12 12v9"/></svg>Check-in</button>
+  <button data-v="scan" id="tabScan"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M7 12h10"/></svg>Scan</button>
+  <button data-v="trips" id="tabTrips"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 6h11v10H2zM13 9h4l4 4v3h-8z"/><circle cx="6" cy="18" r="2"/><circle cx="17" cy="18" r="2"/></svg>Trips</button>
+  <button data-v="me" id="tabMore"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>Me</button>
+</nav>
+<div id="dlg" class="dlg hidden" role="alertdialog" aria-modal="true" aria-labelledby="dlgMsg"><div class="dlgbox"><p id="dlgMsg"></p><input id="dlgIn" class="hidden" aria-labelledby="dlgMsg"><div class="row" style="margin-top:14px"><button class="btn" id="dlgNo">Cancel</button><button class="btn primary" id="dlgOk">OK</button></div></div></div>
+<div id="print-area"></div>
+<div class="toast hidden" id="toast"></div>
+
+<script src="config.js"></script>
+<script src="loader.js"></script>
+<script src="qrcode.min.js"></script>
+<script src="rules.js"></script>
+<script src="jsQR.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

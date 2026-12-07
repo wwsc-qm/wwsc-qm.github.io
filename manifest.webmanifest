@@ -1,0 +1,8 @@
+{
+  "name": "WWSC QM",
+  "short_name": "WWSC QM",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#f2f5f7",
+  "theme_color": "#1d2a33"
+}
