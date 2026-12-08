@@ -34,6 +34,10 @@
   label.f{display:block;font-size:13px;color:var(--muted);margin:10px 0 4px}
   input,select{font:inherit;padding:11px 12px;border:1px solid var(--line);border-radius:8px;width:100%;background:#fff;color:var(--ink)}
   .row{display:flex;gap:10px}.row>*{flex:1}
+  .row>*{min-width:0}
+  .ckrow{display:flex;align-items:center;justify-content:flex-start;gap:10px;font-weight:400;cursor:pointer}
+  .ckrow input[type=checkbox]{width:22px;height:22px;flex:none;margin:0}
+  input[type=date],input[type=time],input[type=datetime-local]{min-width:0;max-width:100%;box-sizing:border-box}
   .btn{font:inherit;font-weight:600;padding:12px 16px;border-radius:10px;border:1px solid var(--line);background:#fff;color:var(--ink);cursor:pointer}
   .btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
   .btn.big{width:100%;padding:16px;font-size:18px}
@@ -74,6 +78,25 @@
   .result .info{font-size:14px;opacity:.95;margin-top:2px}
   .result .why{font-size:15px;margin-top:6px;font-weight:600}
   .result .btn{margin-top:10px;background:#fff;color:var(--bad);border:0}
+  .result.lk{background:#fff;color:var(--ink);border:1px solid var(--line);border-top:6px solid var(--rep)}
+  .result.lk.st-lorry{border-top-color:var(--flag)}.result.lk.st-camp,.result.lk.st-home{border-top-color:var(--ok)}
+  .lkhead{display:flex;justify-content:space-between;align-items:center;gap:8px}
+  .tagchip.big{font-size:22px;padding:4px 10px;letter-spacing:1px}.tagchip.asset{background:#eef3f6}
+  .lk .pill{font-size:13px;font-weight:700;padding:4px 10px;border-radius:999px;background:#e6edf6;color:#24466f;text-align:right}
+  .lk.st-lorry .pill{background:#fbf0d6;color:#6b4a00}.lk.st-camp .pill,.lk.st-home .pill{background:#e6f4ea;color:#17673a}
+  .lktitle{display:flex;gap:10px;margin-top:10px}.lktitle .photo{width:64px;height:64px;border-radius:8px;overflow:hidden;flex:none;background:var(--bg)}
+  .lktitle .dept{font-size:17px;font-weight:700}.lktitle .items{font-size:14px;color:var(--muted);white-space:pre-line}
+  .lk .frag{font-size:11px;font-weight:800;color:var(--bad);border:1px solid var(--bad);border-radius:4px;padding:0 4px;vertical-align:2px}
+  .lknext{margin:12px 0 4px;padding:10px 12px;border-radius:10px;background:#e6edf6;color:#1d3f66;font-weight:700;font-size:15px}
+  .lknext span{display:block;font-size:12px;font-weight:600;opacity:.8}
+  .lkissue{margin-top:8px;padding:8px 10px;border-radius:8px;background:#fbf0d6;color:#6b4a00;font-size:14px}
+  .lkgrp{margin-top:10px;padding-top:8px;border-top:1px solid var(--line);font-size:11px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;color:var(--muted)}
+  .lkrows{display:grid;grid-template-columns:auto minmax(0,1fr);gap:3px 12px;margin:4px 0 0;font-size:14px}
+  .lkrows dt{color:var(--muted)}.lkrows dd{margin:0;text-align:right;overflow-wrap:anywhere}
+  .lkhist{list-style:none;margin:4px 0 0;padding:0}.lkhist li{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line);font-size:14px}
+  .lkhist li:last-child{border-bottom:0}.lkhist li.undone .what{text-decoration:line-through;color:var(--muted)}.lkhist li.refused .grow{color:var(--muted)}
+  .lkact{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+  .result.lk .btn{margin-top:0;background:#fff;color:var(--accent);border:1px solid var(--line)}
   .counts{display:flex;gap:8px;margin-top:10px}
   .counts div{flex:1;background:#fff;border:1px solid var(--line);border-radius:10px;padding:8px;text-align:center}
   .counts b{display:block;font-size:22px}.counts span{font-size:12px;color:var(--muted)}
@@ -177,6 +200,8 @@
   .quick .ic{width:52px;height:52px;border-radius:50%;display:flex;align-items:center;justify-content:center;margin:0 auto 6px;color:#fff}
   .quick .ic svg{width:26px;height:26px;stroke:#fff}
   .quick span{font-size:12px}
+  .tbadge{display:inline-block;font-size:12px;font-weight:700;border-radius:6px;padding:1px 7px;margin-left:6px;background:#eef2f4;color:#3c4a52;vertical-align:1px}
+  .tbadge.tg{background:#fff1dc;color:#8a5200}
   .lorrycard{border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:10px}
   .lorrycard .l1{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
   .bar{height:8px;border-radius:4px;background:#e8eef1;overflow:hidden;margin:8px 0 4px}
@@ -255,7 +280,9 @@
   .badge{display:inline-block;min-width:18px;padding:0 5px;border-radius:9px;background:var(--yellow);color:var(--ink);font-size:11px;font-weight:800;margin-left:4px;text-align:center}
   .preview{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px}
   .preview .stk{box-shadow:0 0 0 1px #bbb}
-  .reg li{cursor:pointer}
+  .reg li{cursor:pointer;flex-wrap:wrap;scroll-margin-top:84px}
+  .reg li.editing{background:#f2f8fb;margin:0 -10px;padding-left:10px;padding-right:10px;border-radius:10px}
+  #tgList #tgEdit{flex-basis:100%;margin:10px 0 4px;border:1px solid var(--line);box-shadow:none;cursor:default;font-size:15px}
   .reg input[type=checkbox]{width:22px;height:22px;flex:none}
   .pilltag{display:inline-block;padding:1px 7px;border-radius:9px;font-size:11px;background:#eef1f3;color:var(--muted);margin-left:6px;font-weight:600}
   .pilltag.warn{background:#fbeaea;color:var(--bad)}
@@ -269,12 +296,18 @@
   .stk .qr img,.stk .qr canvas{width:100%!important;height:100%!important;display:block;image-rendering:pixelated}
   .stk .ttl{white-space:nowrap;line-height:1;text-align:center;width:100%}
   .stk .ttl b{font-weight:800}
-  .stk-A{width:50mm;height:65mm;padding:4mm 3mm 2mm}
-  .stk-A .qr{width:35mm;height:35mm;margin-top:4mm}
-  .stk-A .cd{font-family:"Courier New",monospace;font-weight:700;font-size:5.2mm;margin-top:3mm}
-  .stk-B{width:29mm;height:45mm;padding:3mm 2mm 1.5mm}
-  .stk-B .qr{width:22mm;height:22mm;margin-top:2.5mm}
-  .stk-B .cd{font-family:"Courier New",monospace;font-weight:700;font-size:3.4mm;margin-top:2mm}
+  .stk .brand{font-weight:800;line-height:1;letter-spacing:.06em}
+  .stk .site{font-weight:800;line-height:1;white-space:nowrap;letter-spacing:.04em}
+  .stk-A{width:50mm;height:65mm;padding:3.5mm 3mm 2mm}
+  .stk-A .brand{font-size:5.4mm}
+  .stk-A .qr{width:35mm;height:35mm;margin-top:3mm}
+  .stk-A .site{margin-top:2.5mm}
+  .stk-A .cd{font-family:"Courier New",monospace;font-weight:700;font-size:5mm;margin-top:1.8mm}
+  .stk-B{width:29mm;height:45mm;padding:2.5mm 2mm 1.5mm}
+  .stk-B .brand{font-size:3.4mm}
+  .stk-B .qr{width:22mm;height:22mm;margin-top:2mm}
+  .stk-B .site{margin-top:1.8mm}
+  .stk-B .cd{font-family:"Courier New",monospace;font-weight:700;font-size:3.3mm;margin-top:1.2mm}
   .bk{align-items:stretch}
   .bk .ttl{margin-bottom:1.5mm}
   .bk .lbl{font-weight:700}
@@ -330,6 +363,17 @@
   details.addbox>summary{list-style:none;display:inline-block;cursor:pointer;padding:8px 14px;border:1px solid var(--line);border-radius:10px;font-weight:600;font-size:14px;background:#fff}
   details.addbox>summary::-webkit-details-marker{display:none}
   details.addbox[open]>summary{margin-bottom:6px;background:var(--bg)}
+  .blks{display:flex;gap:6px;overflow-x:auto;margin-top:10px;padding-bottom:2px;scrollbar-width:none}.blks:empty{display:none}
+  .blk{flex:none;font:inherit;font-size:13px;padding:6px 10px;border-radius:999px;border:1px solid var(--line);background:#fff;color:var(--ink);font-family:ui-monospace,Menlo,monospace}
+  .blk small{color:var(--muted);margin-left:2px}.blk.on{background:var(--accent);border-color:var(--accent);color:#fff}.blk.on small{color:#fff}
+  .sheet{position:fixed;inset:0;background:rgba(20,30,38,.45);z-index:900;display:flex;align-items:flex-end;justify-content:center}
+  .sheet.hidden{display:none}
+  .shbox{background:var(--bg);width:100%;max-width:560px;max-height:92vh;overflow-y:auto;border-radius:16px 16px 0 0;padding:12px 12px calc(16px + env(safe-area-inset-bottom))}
+  .shtop{display:flex;justify-content:space-between;align-items:center;margin:0 2px 8px}
+  #shBody{margin-top:0}
+  body.noscroll{overflow:hidden}
+  .lkform{margin-top:10px}.lkform label.f{display:block}.lkform label.f>select,.lkform label.f>input,.lkform label.f>textarea{margin-top:4px;width:100%}
+  .lkform .lklock{margin:10px 0 0}
   .dlg{position:fixed;inset:0;background:rgba(20,30,38,.45);display:flex;align-items:center;justify-content:center;z-index:1000;padding:20px}
   .dlg.hidden{display:none}
   .dlgbox{background:#fff;border-radius:14px;padding:18px;max-width:420px;width:100%;box-shadow:0 10px 40px rgba(0,0,0,.25)}
@@ -413,7 +457,7 @@
     #print-area > .stk:last-child{page-break-after:auto;break-after:auto}
   }
   @media (min-width:760px){ main{max-width:760px} }
-  .toast{position:fixed;left:12px;right:12px;bottom:84px;background:var(--ink);color:#fff;padding:12px 14px;border-radius:10px;font-size:14px;z-index:9;box-shadow:0 6px 20px #0004}
+  .toast{position:fixed;left:12px;right:12px;bottom:84px;background:var(--ink);color:#fff;padding:12px 14px;border-radius:10px;font-size:14px;z-index:950;box-shadow:0 6px 20px #0004}
 </style>
 </head>
 <body>
@@ -483,8 +527,8 @@
       <div class="row">
         <div><label class="f" for="bfPieces">How many pieces?</label><input id="bfPieces" type="number" min="1" value="1"><small class="muted">Items or bags tied together as one</small></div>
       </div>
-      <label class="f" for="bfSize">Size, by the blue security tote box</label><select id="bfSize"><option value="S">S · up to 52 × 34 × 31 cm</option><option value="M" selected>M · up to 59 × 39 × 36 cm</option><option value="L">L · up to 66 × 45 × 40 cm</option><option value="XL">XL · bigger than 66 × 45 × 40 cm</option></select>
-      <p class="muted" style="margin:4px 0 0;font-size:13px">Outside size, length × width × height: it fits in the tote, or is no bigger than it.</p>
+      <label class="f" for="bfSize">Size</label><select id="bfSize"><option value="S">S · up to 52 × 34 × 31 cm</option><option value="M" selected>M · up to 59 × 39 × 36 cm</option><option value="L">L · up to 66 × 45 × 40 cm</option><option value="XL">XL · bigger than 66 × 45 × 40 cm</option></select>
+      <p class="muted" style="margin:4px 0 0;font-size:13px">Outside size, length × width × height. For any box, bag, carton or bundle, pick the closest. Same sizes as the blue tote boxes (S small, M medium, L big).</p>
       <div class="row">
         <div><label class="f" for="bfTo">Going to</label><select id="bfTo"></select></div>
         <div><label class="f" for="bfZone">Zone at camp</label><select id="bfZone"></select></div>
@@ -548,8 +592,8 @@
         <div class="row">
           <div><label class="f" for="dvPieces">Pieces</label><input id="dvPieces" type="number" min="1"></div>
         </div>
-        <label class="f" for="dvSize">Size, by the blue security tote box</label><select id="dvSize"><option value="S">S · up to 52 × 34 × 31 cm</option><option value="M">M · up to 59 × 39 × 36 cm</option><option value="L">L · up to 66 × 45 × 40 cm</option><option value="XL">XL · bigger than 66 × 45 × 40 cm</option></select>
-        <p class="muted" style="margin:4px 0 0;font-size:13px">Outside size, length × width × height: it fits in the tote, or is no bigger than it.</p>
+        <label class="f" for="dvSize">Size</label><select id="dvSize"><option value="S">S · up to 52 × 34 × 31 cm</option><option value="M">M · up to 59 × 39 × 36 cm</option><option value="L">L · up to 66 × 45 × 40 cm</option><option value="XL">XL · bigger than 66 × 45 × 40 cm</option></select>
+        <p class="muted" style="margin:4px 0 0;font-size:13px">Outside size, length × width × height. For any box, bag, carton or bundle, pick the closest. Same sizes as the blue tote boxes (S small, M medium, L big).</p>
         <div class="row">
           <div><label class="f" for="dvTo">Going to</label><select id="dvTo"></select></div>
           <div><label class="f" for="dvZone">Zone</label><select id="dvZone"></select></div>
@@ -563,6 +607,7 @@
       </div>
       <div class="card">
         <h2>2. Inspect</h2>
+        <p class="muted" style="margin:-4px 0 8px;font-size:13px">All ticked to start. Look over the item and untick anything that is not right.</p>
         <div class="checks" id="dvChecks"></div>
         <div id="dvIssueRow" class="hidden">
           <label class="f" for="dvIssue" style="color:var(--bad)">Not all checks passed. What is wrong? Write it to check in anyway.</label>
@@ -658,13 +703,25 @@
       <label class="f" for="tfName">Name</label><input id="tfName" placeholder="Lorry 1" maxlength="40">
       <div class="row">
         <div><label class="f" for="tfLorry">Lorry plate</label><input id="tfLorry" maxlength="20"></div>
-        <div><label class="f" for="tfDriver">Driver</label><input id="tfDriver" maxlength="40"></div>
+        <div><label class="f" for="tfSize">Lorry size</label><input id="tfSize" list="tfSizes" maxlength="20" placeholder="3-ton"></div>
       </div>
-      <label class="f" for="tfPhone">Driver's phone</label><input id="tfPhone" type="tel" inputmode="tel" maxlength="20" placeholder="012-345 6789">
+      <datalist id="tfSizes"><option value="1-ton"><option value="3-ton"><option value="5-ton"><option value="10-ton"></datalist>
+      <label class="ckrow" style="margin:10px 0 0;font-weight:400"><input type="checkbox" id="tfTailgate" style="width:auto"> Tailgate (lift at the back)</label>
       <div class="row">
-        <div><label class="f" for="tfDate">Date</label><input id="tfDate" type="date"></div>
-        <div><label class="f" for="tfTime">Leaves at</label><input id="tfTime" type="time"></div>
+        <div><label class="f" for="tfDriver">Driver</label><input id="tfDriver" maxlength="40"></div>
+        <div><label class="f" for="tfPhone">Driver's phone</label><input id="tfPhone" type="tel" inputmode="tel" maxlength="20" placeholder="012-345 6789"></div>
       </div>
+      <label class="f">Pick-up</label>
+      <div class="row">
+        <div><input id="tfDate" type="date" aria-label="Pick-up date"></div>
+        <div><input id="tfTime" type="time" aria-label="Pick-up time"></div>
+      </div>
+      <label class="f">Drop-off (arrives)</label>
+      <div class="row">
+        <div><input id="tfArriveDate" type="date" aria-label="Drop-off date"></div>
+        <div><input id="tfArriveTime" type="time" aria-label="Drop-off time"></div>
+      </div>
+      <label class="f" for="tfNote">Note</label><input id="tfNote" maxlength="200" placeholder="e.g. Murni first, then Nomad">
       <label class="f">Direction</label>
       <div class="seg" id="tfDir"><button data-dir="Out" class="load on">To camp</button><button data-dir="Home" class="unload">Back home</button></div>
       <label class="f">Route: tap the stops in order</label>
@@ -885,7 +942,7 @@
         <select id="lnRepG" aria-label="Group by"><option value="item">By item</option><option value="who">By person or camp</option></select>
       </div>
       <div class="rtot" id="lnRepTot"></div>
-      <label class="row" style="gap:8px;align-items:center;margin:0 0 6px;font-weight:400"><input type="checkbox" id="lnRepOpen" style="width:auto"> Only what is still to collect</label>
+      <label class="ckrow" style="margin:0 0 6px;font-weight:400"><input type="checkbox" id="lnRepOpen" style="width:auto"> Only what is still to collect</label>
       <div id="lnRepBody" style="overflow-x:auto"></div>
       <button class="btn sm" id="lnRepCsv" style="margin-top:10px">Download as a spreadsheet (.csv)</button>
       <p class="muted" style="font-size:13px;margin:6px 0 0">Every loan is also a row in the Asset_Loans tab of the Sheet.</p>
@@ -935,7 +992,8 @@
     <div id="tgQueue" class="hidden"></div>
     <div id="tgReg" class="hidden">
       <div class="card">
-        <input id="tgQ" placeholder="Search a code or note">
+        <div class="row" style="align-items:center"><input id="tgQ" placeholder="Number, code or note" autocomplete="off" enterkeyhint="go"><button class="btn" id="tgScan" style="flex:none">Scan</button></div>
+        <div class="camsm hidden" id="tgCamBox"><video id="video6" playsinline muted></video><div class="camMsg hidden" id="camMsg6" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#fff;text-align:center;padding:12px"></div></div>
         <div class="row" style="margin-top:8px">
           <select id="tgFSite"><option value="">All sites</option></select>
           <select id="tgFSize"><option value="">All sizes</option><option>A</option><option>B</option></select>
@@ -943,13 +1001,15 @@
         </div>
         <select id="tgFDept" style="margin-top:8px"><option value="">Any department</option></select>
         <label class="muted" style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" id="tgFUnp" style="width:auto"> Not printed yet</label>
+        <div class="blks" id="tgBlocks"></div>
         <div class="row" style="margin-top:10px;align-items:center">
           <span class="muted" id="tgCount"></span>
           <button class="btn sm" id="tgSelAll" style="flex:0 0 auto">Select all shown</button>
           <button class="btn sm primary" id="tgQueueSel" style="flex:0 0 auto" disabled>Add to print queue</button>
         </div>
       </div>
-      <div class="card"><ul class="list reg" id="tgList"></ul></div>
+      <div class="card"><p class="muted" style="margin:0 0 4px;font-size:13px">Tap a tag to edit it right where it is. Tap it again to close.</p><ul class="list reg" id="tgList"></ul>
+        <button class="btn sm hidden" id="tgMore" style="display:block;margin:10px auto 0">Show 50 more</button></div>
       <div class="card hidden" id="tgEdit">
         <h2>Edit <span class="mono" id="teCode"></span></h2>
         <div class="row">
@@ -1084,6 +1144,7 @@
   <button data-v="trips" id="tabTrips"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 6h11v10H2zM13 9h4l4 4v3h-8z"/><circle cx="6" cy="18" r="2"/><circle cx="17" cy="18" r="2"/></svg>Trips</button>
   <button data-v="me" id="tabMore"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>Me</button>
 </nav>
+<div id="sheet" class="sheet hidden" role="dialog" aria-modal="true" aria-label="Item details"><div class="shbox"><div class="shtop"><b>Item details</b><button class="btn sm" id="shClose">Close</button></div><div id="shBody" class="result"></div></div></div>
 <div id="dlg" class="dlg hidden" role="alertdialog" aria-modal="true" aria-labelledby="dlgMsg"><div class="dlgbox"><p id="dlgMsg"></p><input id="dlgIn" class="hidden" aria-labelledby="dlgMsg"><div class="row" style="margin-top:14px"><button class="btn" id="dlgNo">Cancel</button><button class="btn primary" id="dlgOk">OK</button></div></div></div>
 <div id="print-area"></div>
 <div class="toast hidden" id="toast"></div>

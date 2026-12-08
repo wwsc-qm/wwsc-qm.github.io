@@ -292,7 +292,7 @@ function renderSetup() {
   if (!loadJob) { renderJobs(); return; }
   const open = Object.values(S.trips).filter(t => t.status === 'Open');
   $('tripPick').innerHTML = open.length ? open.map(t => `<button class="opt ${t.id === S.sel.trip ? 'on' : ''}" data-trip="${esc(t.id)}">
-      <b>${esc(t.name)}</b>${t.lorry ? ' · ' + esc(t.lorry) : ''}<small>${esc(routeText(t))}${t.date ? ' · ' + esc(t.date) : ''}${t.time ? ' ' + esc(t.time) : ''}${t.direction === 'Home' ? ' · back home' : ''}</small></button>`).join('')
+      <b>${esc(t.name)}</b>${t.lorry ? ' · ' + esc(t.lorry) : ''}${lorryBadges(t)}<small>${esc(routeText(t))}${niceWhen(t.date, t.time) ? ' · ' + esc(niceWhen(t.date, t.time)) : ''}${t.direction === 'Home' ? ' · back home' : ''}</small></button>`).join('')
     : `<p class="muted">No open trips. ${canPlan() ? 'Create one in Trips.' : 'Ask Logistics to set one up.'}</p>`;
   $('tripPick').querySelectorAll('[data-trip]').forEach(b => b.onclick = () => {
     S.sel = { trip: b.dataset.trip, stop: '', action: '' }; save(); renderSetup();
@@ -521,12 +521,34 @@ function feedback(result) {
 /* ---------- Trips ---------- */
 
 let tf = null;   // the trip being edited
+const TF_FIELDS = ['name', 'lorry', 'size', 'driver', 'phone', 'date', 'time', 'arriveDate', 'arriveTime', 'note'];
+const tfId = k => 'tf' + k[0].toUpperCase() + k.slice(1);
+/** "Thu 10 Dec, 8 pm" from the stored date (YYYY-MM-DD) and time (HH:MM); anything else is shown as typed. */
+function niceWhen(d, t) {
+  let out = '';
+  if (d) { const x = new Date(d + 'T00:00'); out = isNaN(x) ? d : x.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }); }
+  if (t) {
+    const m = String(t).match(/^(\d{1,2}):(\d{2})/);
+    out += (out ? ', ' : '') + (m ? ((+m[1] % 12) || 12) + (+m[2] ? ':' + m[2] : '') + (+m[1] < 12 ? ' am' : ' pm') : t);
+  }
+  return out;
+}
+/** Lorry size and tailgate as small badges. */
+function lorryBadges(t) {
+  return (t.size ? `<span class="tbadge">${esc(t.size)}</span>` : '') + (t.tailgate ? '<span class="tbadge tg">Tailgate</span>' : '');
+}
+function tripTimes(t) {
+  const a = niceWhen(t.date, t.time), b = niceWhen(t.arriveDate, t.arriveTime);
+  return a && b ? `Pick-up ${a} → drop-off ${b}` : a ? `Pick-up ${a}` : b ? `Drop-off ${b}` : '';
+}
 function renderTrips() {
   const list = Object.values(S.trips).sort((a, b) => (a.status === b.status ? (a.date + a.time < b.date + b.time ? -1 : 1) : a.status === 'Open' ? -1 : 1));
   $('tripList').innerHTML = list.map(t => `<div class="trip">
-    <div class="t1"><b>${esc(t.name)}${t.lorry ? ' · ' + esc(t.lorry) : ''}</b><span class="pill ${esc(t.status)}">${esc(t.status)}</span></div>
+    <div class="t1"><b>${esc(t.name)}${t.lorry ? ' · ' + esc(t.lorry) : ''}${lorryBadges(t)}</b><span class="pill ${esc(t.status)}">${esc(t.status)}</span></div>
     <div class="route">${esc(routeText(t))}</div>
-    <div class="sub">${[t.date, t.time, t.driver ? 'Driver ' + t.driver : '', t.direction === 'Home' ? 'Back home' : 'To camp', t.id].filter(Boolean).map(esc).join(' · ')}</div>
+    ${tripTimes(t) ? `<div style="font-size:14px;margin-top:2px">${esc(tripTimes(t))}</div>` : ''}
+    <div class="sub">${[t.driver ? 'Driver ' + t.driver : '', t.direction === 'Home' ? 'Back home' : 'To camp', t.id].filter(Boolean).map(esc).join(' · ')}</div>
+    ${t.note ? `<div class="sub" style="margin-top:2px">Note: ${esc(t.note)}</div>` : ''}
     ${t.phone ? `<div style="margin-top:6px">${callLink(t)}</div>` : ''}
     <div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap">
       <button class="btn sm" data-rep="${esc(t.id)}">Report</button>
@@ -549,10 +571,12 @@ async function setStatus(id, status) {
   catch (e) { toast(e.message); }
 }
 function openTripForm(t) {
-  tf = t ? { id: t.id, name: t.name, lorry: t.lorry, driver: t.driver, phone: t.phone || '', date: t.date, time: t.time, direction: t.direction, route: t.route.slice() }
-    : { id: '', name: 'Lorry ' + (Object.keys(S.trips).length + 1), lorry: '', driver: '', phone: '', date: '', time: '', direction: 'Out', route: [] };
+  tf = t ? { id: t.id, name: t.name, lorry: t.lorry, size: t.size || '', tailgate: !!t.tailgate, driver: t.driver, phone: t.phone || '', date: t.date, time: t.time,
+      arriveDate: t.arriveDate || '', arriveTime: t.arriveTime || '', note: t.note || '', direction: t.direction, route: t.route.slice() }
+    : { id: '', name: 'Lorry ' + (Object.keys(S.trips).length + 1), lorry: '', size: '', tailgate: false, driver: '', phone: '', date: '', time: '', arriveDate: '', arriveTime: '', note: '', direction: 'Out', route: [] };
   $('tfTitle').textContent = t ? 'Edit ' + t.name : 'New trip';
-  ['name', 'lorry', 'driver', 'phone', 'date', 'time'].forEach(k => { $('tf' + k[0].toUpperCase() + k.slice(1)).value = tf[k] || ''; });
+  TF_FIELDS.forEach(k => { $(tfId(k)).value = tf[k] || ''; });
+  $('tfTailgate').checked = !!tf.tailgate;
   msg('tfMsg', '');
   $('tripForm').classList.remove('hidden'); $('newTripBtn').classList.add('hidden');
   renderTripForm();
@@ -570,7 +594,8 @@ document.querySelectorAll('#tfDir [data-dir]').forEach(b => b.onclick = () => { 
 $('newTripBtn').onclick = () => openTripForm(null);
 $('tfCancel').onclick = () => { tf = null; $('tripForm').classList.add('hidden'); $('newTripBtn').classList.toggle('hidden', !canPlan()); };
 $('tfSave').onclick = async () => {
-  ['name', 'lorry', 'driver', 'phone', 'date', 'time'].forEach(k => { tf[k] = $('tf' + k[0].toUpperCase() + k.slice(1)).value.trim(); });
+  TF_FIELDS.forEach(k => { tf[k] = $(tfId(k)).value.trim(); });
+  tf.tailgate = $('tfTailgate').checked;
   const b = $('tfSave'); b.disabled = true;
   try {
     await post('saveTrip', tf);
@@ -607,7 +632,8 @@ function renderReport(r) {
   r.onLorry.forEach(x => { (bySite[x.site] = bySite[x.site] || []).push(x); });
   $('repBody').innerHTML = `
     <div class="card">
-      <h2>${esc(r.trip.name)}${r.trip.lorry ? ' · ' + esc(r.trip.lorry) : ''}</h2>
+      <h2>${esc(r.trip.name)}${r.trip.lorry ? ' · ' + esc(r.trip.lorry) : ''}${lorryBadges(r.trip)}</h2>
+      ${tripTimes(r.trip) || r.trip.note ? `<p class="muted" style="margin:-6px 0 8px">${esc([tripTimes(r.trip), r.trip.note].filter(Boolean).join(' · '))}</p>` : ''}
       <p class="muted" style="margin-top:-6px">${esc(r.trip.route.map(locName).join(' › '))} · ${esc(r.trip.status)} · as of ${hhmm(r.generatedAt)}</p>
       ${progressHtml(r)}
       <div class="tiles">
@@ -636,10 +662,18 @@ function renderReport(r) {
       <p class="muted" style="margin-top:-6px">Items checked in at a storeroom on this route, going to a stop on it, that nobody has loaded on any lorry.</p>
       ${r.notLoaded.length ? `<ul class="list">${r.notLoaded.map(x => `<li><span class="grow"><span class="mono">${esc(x.tag)}</span> ${esc(x.dept)} · ${esc(shortItems(x.items))}<div class="sub">At ${esc(locName(x.from))} → ${esc(locName(x.to))}${x.zone ? ', ' + esc(x.zone) : ''} · ${esc(x.size)}${x.pieces > 1 ? ' · ' + x.pieces + ' pieces' : ''}</div></span></li>`).join('')}</ul>` : '<p class="muted">None. Everything checked in for this route is loaded.</p>'}
     </div>`) : ''}
+    ${canQM() && r.recent && r.recent.length ? `<div class="card">
+      <h2>Latest scans</h2>
+      <p class="muted" style="margin-top:-6px">Undo goes back one step for that tag. Only its newest scan can be undone.</p>
+      <ul class="list">${r.recent.map(x => `<li><span class="grow"><span class="mono">${esc(x.code)}</span> ${x.action === 'Load' ? 'loaded at' : 'unloaded at'} ${esc(locName(x.stop))}<div class="sub">${esc(x.by)} · ${dayTime(x.at)}</div></span>${x.canUndo ? `<button class="btn sm" data-rundo="${esc(x.id)}">Undo</button>` : ''}</li>`).join('')}</ul>
+    </div>` : ''}
     <div class="card">
       <h2>Flagged and refused (${r.issues.length})</h2>
       ${r.issues.length ? `<ul class="list">${r.issues.map(x => `<li><span class="dot ${esc(x.result)}"></span><span class="grow"><span class="mono">${esc(x.code)}</span> ${esc(x.action.toLowerCase())} at ${esc(locName(x.stop))}${x.override ? ' (anyway)' : ''}<div class="sub">${esc(x.message)}</div></span><span class="sub">${dayTime(x.at)}<br>${esc(x.by)}</span></li>`).join('')}</ul>` : '<p class="muted">None.</p>'}
-    </div>`;
+    </div>`;  $('repBody').querySelectorAll('[data-rundo]').forEach(b => b.onclick = () => {
+    const x = r.recent.find(y => y.id === b.dataset.rundo);
+    undoServerScan(x.id, `Undo the ${x.action.toLowerCase()} of ${x.code} at ${locName(x.stop)}?\n\nIt goes back one step. Nothing is deleted: the sheet keeps both rows.`, loadReport);
+  });
 }
 
 /* ---------- Problems and me ---------- */
@@ -956,13 +990,26 @@ function renderPackList() {
         ${l.issue ? `<div class="issue">⚠ Checked in with issue: ${esc(l.issue)}</div>` : ''}</div></div>
       <div class="strip ${k}"><span>${esc(info[0])}</span><span class="sub" style="color:inherit;opacity:.8;text-align:right">${esc(info[1] || '')}</span></div>
       ${k === 'wait' || k === 'rej' ? `<div class="acts"><button class="btn primary" data-drop="${esc(l.id)}">Start bag drop</button></div>` : ''}
+      ${canQM() && l.tag && l.status === 'Checked in' ? `<div class="acts"><button class="btn sm" data-open="${esc(l.tag)}">Details and edit</button>${k === 'in' ? `<button class="btn sm" data-undoin="${esc(l.id)}">↶ Undo check-in</button>` : ''}</div>` : ''}
     </div>`;
   }).join('') || `<div class="card muted">${empty[S.ck.tab]}</div>`;
   $('pkList').querySelectorAll('[data-drop]').forEach(b => b.onclick = () => { S.ck.back = 'list'; openDrop(b.dataset.drop); });
+  $('pkList').querySelectorAll('[data-undoin]').forEach(b => b.onclick = () => undoCheckIn(b.dataset.undoin));
+  $('pkList').querySelectorAll('[data-open]').forEach(b => b.onclick = () => openSheet(b.dataset.open));
   wirePhotos($('pkList'));
   $('pkWalk').classList.toggle('hidden', !canQM());
 }
 $('cvWalk').onclick = () => { S.ck.back = 'counter'; openDrop(''); };
+/** Admin and Quartermaster: put a checked-in item back to Waiting and free its tag. */
+async function undoCheckIn(id) {
+  const l = S.lines[id]; if (!l) return;
+  if (!await ask(`Undo the check-in of ${l.dept}'s item${l.tag ? ' (' + l.tag + ')' : ''}?\n\nIt goes back to Waiting, as if it never came to the counter, and the tag is free to use again. Take the tag off the item.`, { ok: 'Undo check-in', cancel: 'Keep it' })) return;
+  try {
+    await post('undoCheckIn', id);
+    await refresh(true); renderPackList();
+    toast(`Check-in undone.${l.tag ? ' ' + l.tag + ' is free again.' : ''}`);
+  } catch (e) { toast(e.code === 'NETWORK' ? 'Undoing needs signal.' : e.message); }
+}
 
 /** Inspection checks for each type of item. The server requires the same keys (Pack.gs INSPECTION). */
 const CHECKS = {
@@ -1028,7 +1075,8 @@ function fillZones() {
 function renderChecks() {
   const list = (CHECKS[$('dvType').value] || CHECKS['Box/Bag']).concat($('dvFragile').checked ? [['fragile', 'Fragile parts wrapped and marked FRAGILE', '']] : []);
   const was = {}; $('dvChecks').querySelectorAll('input').forEach(i => { was[i.dataset.k] = i.checked; });
-  $('dvChecks').innerHTML = list.map(c => `<label><input type="checkbox" data-k="${c[0]}" ${was[c[0]] ? 'checked' : ''}><span>${esc(c[1])}${c[2] ? `<small>${esc(c[2])}</small>` : ''}</span></label>`).join('');
+  // Every check starts ticked: QM unticks only what is wrong, then writes what is wrong.
+  $('dvChecks').innerHTML = list.map(c => `<label><input type="checkbox" data-k="${c[0]}" ${was[c[0]] !== false ? 'checked' : ''}><span>${esc(c[1])}${c[2] ? `<small>${esc(c[2])}</small>` : ''}</span></label>`).join('');
   $('dvChecks').querySelectorAll('input').forEach(i => i.onchange = updateDrop);
 }
 /** Checks the tag for this box: right colour for the site, in the register, not on another item. */
@@ -1307,7 +1355,7 @@ function renderHome() {
         </div>
       </div>
       <div class="campbar" data-h="trips">${ICON.truck.replace('<svg', '<svg width="20" height="20" stroke="#6b5600"')}
-        <span>${next ? `Next lorry: <b>${esc(next.name)}</b>${next.date || next.time ? ' · ' + esc([next.date, next.time].filter(Boolean).join(' ')) : ''}` : 'No lorries planned yet'}</span><span class="go">›</span></div>
+        <span>${next ? `Next lorry: <b>${esc(next.name)}</b>${next.date || next.time ? ' · ' + esc(niceWhen(next.date, next.time)) : ''}` : 'No lorries planned yet'}</span><span class="go">›</span></div>
     </div>
     <div style="height:14px"></div>
     <div class="hcard">
@@ -1322,7 +1370,7 @@ function renderHome() {
       <div class="hd"><h2>Lorries today</h2><button data-h="trips">All trips ›</button></div>
       ${open.length ? open.map(t => {
         const on = onLorry(t.id), off = offAt(t.id), tot = on + off;
-        return `<div class="lorrycard"><div class="l1"><b>${esc(t.name)}${t.lorry ? ' · ' + esc(t.lorry) : ''}</b><span class="sub">${esc([t.date, t.time].filter(Boolean).join(' '))}</span></div>
+        return `<div class="lorrycard"><div class="l1"><b>${esc(t.name)}${t.lorry ? ' · ' + esc(t.lorry) : ''}${lorryBadges(t)}</b><span class="sub">${esc(niceWhen(t.date, t.time))}</span></div>
           <div class="sub">${esc(routeText(t))}${t.direction === 'Home' ? ' · back home' : ''}</div>
           <div class="bar"><i style="width:${tot ? Math.round(off / tot * 100) : 0}%"></i></div>
           <div class="sub">${on} on the lorry · ${off} unloaded</div>
@@ -1350,12 +1398,108 @@ function renderHome() {
 /* ---------- Look up a tag (nothing is recorded) ---------- */
 
 
+/** Admin and Quartermaster: the tag's lorry scans on the Look up card, newest first. Only the newest can be undone. */
+async function loadLkHistory(code, el) {
+  let h;
+  try {
+    if (S.queue.length) await flush(true);
+    h = await post('tagHistory', code);
+  } catch (e) {
+    const b0 = el.querySelector('.lk-hist');
+    if (b0) b0.innerHTML = `<div class="lkgrp">History</div><p class="sub" style="margin:4px 0 0">${esc(e.code === 'NETWORK' ? 'History needs signal.' : e.message)}</p>`;
+    return;
+  }
+  const box = el.querySelector('.lk-hist'); if (!box) return;
+  const word = x => (x.action === 'Load' ? 'Loaded at ' : 'Unloaded at ') + x.stopName;
+  box.innerHTML = `<div class="lkgrp">History</div>` + (h.length ? `<ul class="lkhist">${h.map(x => `<li class="${x.undone ? 'undone' : ''}${x.result === 'Refused' ? ' refused' : ''}">
+      <span class="grow"><span class="what"><b>${esc(word(x))}</b> · ${esc(x.tripName)}${x.result === 'Refused' ? ' · refused' : x.override || x.result === 'Flag' ? ' · flagged' : ''}</span>
+      <div class="sub"><span class="what">${esc(x.by)} · ${dayTime(x.at)}</span>${x.undone ? `<br>Undone by ${esc(x.undoneBy)} · ${dayTime(x.undoneAt)}` : ''}</div></span>
+      ${x.canUndo ? `<button class="btn sm" data-undo="${esc(x.id)}">Undo</button>` : ''}</li>`).join('')}</ul>`
+    : '<p class="sub" style="margin:4px 0 0">Not loaded on any lorry yet.</p>');
+  box.querySelectorAll('[data-undo]').forEach(b => b.onclick = () => {
+    const x = h.find(y => y.id === b.dataset.undo);
+    undoServerScan(x.id, `Undo "${word(x)}" (${x.tripName}) for ${code}?\n\nIt goes back one step. Nothing is deleted: the sheet keeps both rows.`, () => { lookUp(code, true, el === $('result') ? null : el); if ($('vCheck') && !$('sheet').classList.contains('hidden')) renderPackList(); });
+  });
+}
+/** Undoes one load or unload that is already on the server, then refreshes and calls done(). */
+async function undoServerScan(id, question, done) {
+  if (!await ask(question, { ok: 'Undo', cancel: 'Keep it' })) return;
+  try {
+    await post('undoScan', id);
+    const rec = S.recent.find(r => r.id === id); if (rec) rec.undone = true;
+    await refresh(true); toast('Undone.'); done();
+  } catch (e) { toast(e.code === 'NETWORK' ? 'Undoing needs signal.' : e.message); }
+}
+
+/** Admin and Quartermaster: "Update details" on a Look up card. Destination and storerooms are locked to the tag. */
+function lineEditForm(l, stage) {
+  const site = ((S.boot && S.boot.sites) || []).find(x => x.id === l.to) || { zones: [] };
+  const depts = (S.boot && S.boot.depts) || [];
+  const opt = (v, cur, label) => `<option value="${esc(v)}" ${v === cur ? 'selected' : ''}>${esc(label || v)}</option>`;
+  const how = stage === 'in' ? 'undo the check-in and give it a new tag' : 'undo its lorry scans (History below), then undo the check-in and give it a new tag';
+  return `<details class="addbox lkform"><summary>Update details</summary>
+    <label class="f">Department<select name="dept">${depts.map(d => opt(d, l.dept)).join('')}</select></label>
+    <label class="f">What is it, or what's inside<textarea name="items" rows="3" maxlength="1000">${esc(l.items)}</textarea></label>
+    <div class="row">
+      <label class="f">Type<select name="type">${TYPE_NAMES.map(t => opt(t, l.type || 'Box/Bag')).join('')}</select></label>
+      <label class="f">Pieces<input name="pieces" type="number" min="1" max="99" value="${l.pieces || 1}"></label>
+    </div>
+    <div class="row">
+      <label class="f">Size<select name="size">${['S', 'M', 'L', 'XL'].map(z => opt(z, l.size)).join('')}</select></label>
+      <label class="f">Zone at ${esc(site.name || locName(l.to))}<select name="zone"><option value="">Not set</option>${site.zones.map(z => opt(z, l.zone)).join('')}</select></label>
+    </div>
+    <div class="ckrow" style="margin-top:8px"><input type="checkbox" name="fragile" ${l.fragile ? 'checked' : ''}><span>Fragile</span></div>
+    <div class="ckrow"><input type="checkbox" name="long" ${l.long ? 'checked' : ''}><span>Long (poles, pipes)</span></div>
+    <label class="f">Packed by<input name="by" maxlength="40" value="${esc(l.by || '')}"></label>
+    <label class="f">Note<input name="note" maxlength="200" value="${esc((l.note || '').replace(/(^| · )Updated by [^·]*$/, ''))}"></label>
+    <p class="sub lklock">Going to ${esc(locName(l.to))}, from ${esc(locName(l.from))}: locked to the ${esc(l.tag)} tag. To send it somewhere else, ${how}.</p>
+    <p class="msg hidden lkmsg"></p>
+    <button class="btn primary lksave" style="margin-top:8px">Save changes</button>
+  </details>`;
+}
+function wireLineEditForm(el, l, done) {
+  const f = el.querySelector('.lkform'); if (!f) return;
+  const g = n => f.querySelector(`[name="${n}"]`);
+  const say = (t, ok) => { const m = f.querySelector('.lkmsg'); m.textContent = t; m.className = 'msg lkmsg ' + (ok ? 'ok' : 'err'); };
+  f.querySelector('.lksave').onclick = async () => {
+    const v = { dept: g('dept').value, items: g('items').value.trim(), type: g('type').value, pieces: g('pieces').value, size: g('size').value,
+      zone: g('zone').value, fragile: g('fragile').checked, long: g('long').checked, by: g('by').value.trim(), note: g('note').value.trim(), to: l.to };
+    if (!v.items) { say('Write what the item is.'); return; }
+    const b = f.querySelector('.lksave'); b.disabled = true; b.textContent = 'Saving…';
+    try {
+      await post('updateLine', l.id, v);
+      await refresh(true); toast('Details updated.'); done();
+      if (!$('sheet').classList.contains('hidden')) renderPackList();
+    } catch (e) { b.disabled = false; b.textContent = 'Save changes'; say(e.code === 'NETWORK' ? 'Saving needs signal.' : e.message); }
+  };
+}
+/** A pop-up over the page, for an item's Look up card from the packing list. */
+function openSheet(code) {
+  $('sheet').classList.remove('hidden'); document.body.classList.add('noscroll');
+  lookUp(code, true, $('shBody'));
+}
+function closeSheet() {
+  if ($('sheet').classList.contains('hidden')) return;
+  $('sheet').classList.add('hidden'); document.body.classList.remove('noscroll'); $('shBody').innerHTML = '';
+  if (S.ck && S.ck.mode === 'list') renderPackList();
+}
+$('shClose').onclick = closeSheet;
+$('sheet').onclick = e => { if (e.target === $('sheet')) closeSheet(); };
+
+/** One labelled group of rows on a Look up card; empty rows are left out. */
+function lkGroup(title, rows) {
+  rows = rows.filter(r => r[1] !== '' && r[1] != null);
+  if (!rows.length) return '';
+  return `<div class="lkgrp">${esc(title)}</div><dl class="lkrows">${rows.map(r => `<dt>${esc(r[0])}</dt><dd>${esc(String(r[1]))}</dd>`).join('')}</dl>`;
+}
+
 /** Shows what a tag is, where it is now and where it should go next. */
-function lookUp(code) {
+function lookUp(code, again, into) {
+  if (into) again = true;
   const tag = S.tags[code];
   if (!tag && isAssetCode(code)) { lookUpAsset(code); return; }
   const line = S.lineByTag[code] || Object.values(S.lines).filter(l => l.tag === code).sort((a, b) => b.checkedInAt - a.checkedInAt)[0];
-  const el = $('result');
+  const el = into || $('result');
   if (!tag) { el.className = 'result Refused'; el.innerHTML = `<div class="head"><span class="code">${esc(code)}</span><span class="res">Unknown</span></div><div class="why">Not in the tag register.</div>`; feedback('Refused'); return; }
   if (!line || line.status !== 'Checked in') {
     el.className = 'result Refused';
@@ -1369,21 +1513,34 @@ function lookUp(code) {
   let next = '';
   if (stg[1] === 'in') {
     const lorries = Object.values(S.trips).filter(t => t.status === 'Open' && t.direction === 'Out' && t.route.indexOf(line.from) >= 0 && t.route.indexOf(line.to) > t.route.indexOf(line.from)).map(t => t.name);
-    next = locName(line.from) === locName(line.to) ? `Load on a lorry going home to ${locName(line.returnTo)}` : `Load at ${locName(line.from)} on a lorry to ${locName(line.to)}` + (lorries.length ? ` (${lorries.join(', ')})` : ' (no open lorry goes there yet)');
+    next = locName(line.from) === locName(line.to) ? `Load on a lorry going home to ${locName(line.returnTo)}` : `Load at ${locName(line.from)} onto ${lorries.length ? lorries.join(' or ') : 'a lorry'} to ${locName(line.to)}` + (lorries.length ? '' : ' (no open lorry goes there yet)');
   } else if (stg[1] === 'lorry') {
     const t = S.trips[st.onTrip] || {};
     next = t.direction === 'Home' ? `Unload at ${locName(line.returnTo)}` : `Unload at ${locName(line.to)}${line.zone ? ', ' + line.zone : ''}`;
   } else if (stg[1] === 'camp') next = `At camp. Going home, it goes back to ${locName(line.returnTo)}`;
   else if (stg[1] === 'home') next = st.unloadStop === line.returnTo ? 'Back where it belongs. Done.' : `Should be at ${locName(line.returnTo)}, not ${locName(st.unloadStop)}`;
-  el.className = 'result Repeat';
-  el.innerHTML = `<div class="head"><span class="code">${esc(code)}</span><span class="res">${esc(stg[0])}</span></div>
-    <div style="display:flex;gap:10px;margin-top:6px">${line.photo ? `<div class="photo" data-photo="${esc(line.id)}" style="width:64px;height:64px;border-radius:8px;overflow:hidden;flex:none;background:#fff3">${thumbImg(line.id)}</div>` : ''}
-    <div><div class="info"><b>${esc(line.dept)}</b> · ${esc(shortItems(line.items))}</div>
-    <div class="info">${esc(boxMeta(line))}</div>
-    <div class="info">From ${esc(locName(line.from))} · returns to ${esc(locName(line.returnTo))}</div></div></div>
-    ${line.issue ? `<div class="info" style="margin-top:4px">⚠ ${esc(line.issue)}</div>` : ''}
-    <div class="why">Next: ${esc(next)}</div>`;
+  const since = (line.checkedInAt || 0) - 12 * 3600000;
+  const trip = st.onTrip && (st.loadAt || 0) >= since ? S.trips[st.onTrip] : null;
+  const box = [line.type && line.type !== 'Box/Bag' ? line.type : '', line.pieces > 1 ? line.pieces + ' pieces' : '1 piece', 'Size ' + line.size, line.long ? 'Long' : ''].filter(Boolean).join(' · ');
+  el.className = 'result lk st-' + stg[1];
+  el.innerHTML = `<div class="lkhead"><span class="tagchip big ${esc(codeSite(code))}">${esc(code)}</span><span class="pill">${esc(stg[0])}</span></div>
+    <div class="lktitle">${line.photo ? `<div class="photo" data-photo="${esc(line.id)}">${thumbImg(line.id)}</div>` : ''}
+      <div><div class="dept">${esc(line.dept)}${line.fragile ? ' <span class="frag">Fragile</span>' : ''}</div><div class="items">${esc(line.items)}</div></div></div>
+    ${line.issue ? `<div class="lkissue">⚠ ${esc(line.issue)}</div>` : ''}
+    <div class="lknext"><span>Next step</span>${esc(next)}</div>
+    ${lkGroup('Box', [['Pieces · size', box]])}
+    ${lkGroup('Route', [['From', locName(line.from)], ['Goes to', locName(line.to) + (line.zone ? ' · ' + line.zone : '')], ['Returns to', locName(line.returnTo)]])}
+    ${lkGroup('People and time', [['Packed by', line.by || ''], ['Checked in', [line.checkedInBy, dayTime(line.checkedInAt)].filter(Boolean).join(' · ')],
+      ['On lorry', trip ? `${trip.name} · loaded at ${locName(st.loadStop)} · ${dayTime(st.loadAt)}` : ''],
+      ['Unloaded', !trip && st.unloadAt && st.unloadAt >= since ? `${locName(st.unloadStop)} · ${dayTime(st.unloadAt)}` : '']])}
+    ${canQM() ? `${lineEditForm(line, stg[1])}<div class="lk-hist"><div class="lkgrp">History</div><p class="sub" style="margin:4px 0 0">Loading…</p></div>
+    <div class="lkact"><button class="btn sm lk-edit">Edit tag</button>${stg[1] === 'in' ? '<button class="btn sm lk-undo">Undo check-in</button>' : ''}</div>` : ''}`;
+  const q = c => el.querySelector(c);
+  if (canQM()) { loadLkHistory(code, el); wireLineEditForm(el, line, () => lookUp(code, true, into)); }
+  if (q('.lk-edit')) q('.lk-edit').onclick = () => { closeSheet(); T.sub = 'reg'; T.pendingEdit = code; openView('tags'); };
+  if (q('.lk-undo')) q('.lk-undo').onclick = async () => { await undoCheckIn(line.id); if (!(S.lines[line.id] && S.lines[line.id].status === 'Checked in')) { if (into) closeSheet(); else { el.className = 'result'; el.innerHTML = ''; } } };
   wirePhotos(el);
+  if (again) return;
   feedback('Repeat');
   S.recent.unshift({ id: uid(), code: code, action: 'Look', stop: '', trip: '', at: Date.now(), result: 'Repeat', reason: '', message: 'Looked up: ' + stg[0], sent: true });
   S.recent = S.recent.slice(0, 40); save(); renderRecent();
@@ -1579,6 +1736,7 @@ async function openTags() {
   } catch (e) { toast(e.message); return; }
   if (!T.site || !T.settings.sites.some(s => s.prefix === T.site)) T.site = (T.settings.sites[0] || {}).prefix || '';
   renderTags();
+  if (T.pendingEdit) { const c = T.pendingEdit; T.pendingEdit = ''; openTagEdit(c); placeTagEdit(c, true); }
 }
 function saveQueue() { LS.set('printQueue', T.queue); }
 function renderTags() {
@@ -1591,7 +1749,7 @@ function renderTags() {
   if (T.sub === 'reg') renderReg();
   if (T.sub === 'back') renderBack();
 }
-document.querySelectorAll('#tgTabs [data-t]').forEach(b => b.onclick = () => { T.sub = b.dataset.t; renderTags(); });
+document.querySelectorAll('#tgTabs [data-t]').forEach(b => b.onclick = () => { stopTagCam(); T.sub = b.dataset.t; renderTags(); });
 
 function renderCreate() {
   $('tgSite').innerHTML = T.settings.sites.map(s => `<button class="opt ${s.prefix === T.site ? 'on' : ''}" data-site="${esc(s.prefix)}"><span class="tagchip ${esc(s.prefix)}" style="margin-right:6px">${esc(s.prefix)}</span><b>${esc(s.name)}</b><small>${esc(s.colour)} tags · ${esc(s.prefix)}-0001, ${esc(s.prefix)}-0002…</small></button>`).join('');
@@ -1664,25 +1822,85 @@ function renderReg() {
     $('tgFDept').innerHTML = '<option value="">Any department</option><option value="-">Free: not on an item</option>' + ((S.boot && S.boot.depts) || []).map(d => `<option>${esc(d)}</option>`).join('');
     $('teStatus').innerHTML = T.settings.statuses.map(s => `<option>${esc(s)}</option>`).join('');
   }
-  const rows = regFiltered();
+  // The editor lives inside the row being edited: park it before the list is rebuilt, put it back after.
+  $('tgReg').appendChild($('tgEdit'));
+  let rows = regFiltered();
+  const q = $('tgQ').value.trim();
+  const num = t => +(String(t.Tag_Code).split('-')[1] || -1);
+  if (/^\d{1,4}$/.test(q)) {   // a bare number finds that number: 45 → NMD-0045 and MRN-0045 (not 0145)
+    const hits = rows.filter(t => num(t) === +q);
+    if (hits.length) rows = hits;
+  }
+  // Blocks of 100 (0001–0100, 0101–0200, …), counted after the other filters. Tap one to show only that block.
+  const blocks = {};
+  rows.forEach(t => { const n = num(t); if (n > 0) { const b = Math.floor((n - 1) / 100); blocks[b] = (blocks[b] || 0) + 1; } });
+  const keys = Object.keys(blocks).map(Number).sort((a, b) => a - b);
+  if (T.block != null && !(T.block in blocks)) T.block = null;
+  const pad = n => String(n).padStart(4, '0');
+  $('tgBlocks').innerHTML = keys.length > 1 || T.block != null ? keys.map(b => `<button class="blk${T.block === b ? ' on' : ''}" data-blk="${b}">${pad(b * 100 + 1)}–${pad(b * 100 + 100)} <small>${blocks[b]}</small></button>`).join('') : '';
+  $('tgBlocks').querySelectorAll('[data-blk]').forEach(b => b.onclick = () => { const k = +b.dataset.blk; T.block = T.block === k ? null : k; T.limit = 100; renderReg(); });
+  if (T.block != null) rows = rows.filter(t => Math.floor((num(t) - 1) / 100) === T.block).sort((a, b) => num(a) - num(b) || String(a.Tag_Code).localeCompare(String(b.Tag_Code)));
   const onBox = S.lineByTag || {};
-  $('tgCount').textContent = `${rows.length} of ${T.tags.length}`;
-  $('tgList').innerHTML = rows.slice(0, 300).map(t => `<li data-code="${esc(t.Tag_Code)}"><input type="checkbox" ${T.sel.has(t.Tag_Code) ? 'checked' : ''}>
+  T.limit = T.limit || 50;
+  const shown = rows.slice(0, T.limit);
+  $('tgCount').textContent = rows.length > shown.length ? `Showing ${shown.length} of ${rows.length} (${T.tags.length} tags)` : `${rows.length} of ${T.tags.length}`;
+  $('tgMore').classList.toggle('hidden', rows.length <= shown.length);
+  $('tgMore').textContent = `Show ${Math.min(50, rows.length - shown.length)} more`;
+  $('tgList').innerHTML = shown.map(t => `<li data-code="${esc(t.Tag_Code)}"><input type="checkbox" ${T.sel.has(t.Tag_Code) ? 'checked' : ''}>
     <span class="grow"><span class="tagchip ${esc(codeSite(t.Tag_Code))}">${esc(t.Tag_Code)}</span> <span class="sub">Tag ${esc(t.Tag_Size)}</span>${t.Status !== 'Active' ? `<span class="pilltag warn">${esc(t.Status)}</span>` : ''}${onBox[t.Tag_Code] ? `<span class="pilltag">on ${esc(onBox[t.Tag_Code].dept)}'s item</span>` : ''}
     <div class="sub">${t.Printed_At ? 'Printed ' + esc(t.Printed_At) + (t.Print_Count > 1 ? ' (×' + esc(t.Print_Count) + ')' : '') : '<b style="color:var(--flag)">Not printed</b>'}${t.Note ? ' · ' + esc(t.Note) : ''}</div></span></li>`).join('') || '<li class="muted">No tags match.</li>';
   $('tgList').querySelectorAll('li[data-code]').forEach(li => {
     const c = li.dataset.code;
     li.querySelector('input').onclick = e => { e.stopPropagation(); e.target.checked ? T.sel.add(c) : T.sel.delete(c); updSel(); };
-    li.onclick = () => openTagEdit(c);
+    li.onclick = e => {
+      if (e.target.closest('#tgEdit')) return;   // clicks inside the editor
+      const now = Date.now();   // the 2nd click of a double-click on the same row would close it again
+      if (T.lastTap && T.lastTap.c === c && now - T.lastTap.t < 450) return;
+      T.lastTap = { c: c, t: now };
+      if (T.editing === c && !$('tgEdit').classList.contains('hidden')) closeTagEdit(); else openTagEdit(c);
+    };
   });
   updSel();
+  if (T.editing && !$('tgEdit').classList.contains('hidden')) placeTagEdit(T.editing, false);
 }
+/** Puts the editor under the tag's row; false if that row is not on screen. */
+function placeTagEdit(code, scroll) {
+  const li = Array.from($('tgList').querySelectorAll('li[data-code]')).find(x => x.dataset.code === code);
+  $('tgList').querySelectorAll('li.editing').forEach(x => x.classList.remove('editing'));
+  if (!li) return false;
+  li.classList.add('editing'); li.appendChild($('tgEdit'));
+  if (scroll) li.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  return true;
+}
+function closeTagEdit() {
+  $('tgEdit').classList.add('hidden'); T.editing = '';
+  $('tgList').querySelectorAll('li.editing').forEach(x => x.classList.remove('editing'));
+  $('tgReg').appendChild($('tgEdit'));
+}
+$('tgMore').onclick = () => { T.limit = (T.limit || 50) + 50; renderReg(); };
+$('tgQ').onkeydown = e => {
+  if (e.key !== 'Enter') return;
+  const first = $('tgList').querySelector('li[data-code]');
+  if (first) { $('tgQ').blur(); openTagEdit(first.dataset.code); }
+};
+$('tgScan').onclick = () => {
+  if (Cam.running && Cam.videoId === 'video6') { stopTagCam(); return; }
+  $('tgCamBox').classList.remove('hidden'); $('tgScan').textContent = 'Stop';
+  Cam.start('video6', 'camMsg6', raw => {
+    const code = normaliseCode(raw);
+    if (!tagByCode(code)) { feedback('Refused'); toast(`${code} is not in the tag register.`); return; }
+    feedback('OK'); stopTagCam();
+    $('tgQ').value = code; T.limit = 50; renderReg(); openTagEdit(code);
+  });
+};
+function stopTagCam() { if (Cam.videoId === 'video6') Cam.stop(); $('tgCamBox').classList.add('hidden'); $('tgScan').textContent = 'Scan'; }
 function updSel() { $('tgQueueSel').disabled = !T.sel.size; $('tgQueueSel').textContent = T.sel.size ? `Add ${T.sel.size} to print queue` : 'Add to print queue'; }
-['tgQ', 'tgFSite', 'tgFSize', 'tgFStatus', 'tgFUnp', 'tgFDept'].forEach(id => { $(id).oninput = renderReg; $(id).onchange = renderReg; });
+['tgQ', 'tgFSite', 'tgFSize', 'tgFStatus', 'tgFUnp', 'tgFDept'].forEach(id => { $(id).oninput = $(id).onchange = () => { T.limit = 50; renderReg(); }; });
 $('tgSelAll').onclick = () => { regFiltered().forEach(t => T.sel.add(t.Tag_Code)); renderReg(); };
 $('tgQueueSel').onclick = () => { addToQueue(Array.from(T.sel)); T.sel.clear(); renderReg(); };
 function openTagEdit(code) {
   const t = tagByCode(code); if (!t) return;
+  if (!$('tgList').querySelector(`li[data-code="${code}"]`)) { $('tgQ').value = code; T.limit = 50; renderReg(); }   // not on screen: show it
   T.editing = code; $('tgEdit').classList.remove('hidden'); msg('teMsg', '');
   $('teCode').textContent = code; $('teStatus').value = t.Status; $('teAsset').value = t.Asset_ID || ''; $('teNote').value = t.Note || '';
   $('teMeta').textContent = `${t.Site} · Tag ${t.Tag_Size} · created ${t.Created_At}${t.Created_By ? ' by ' + t.Created_By : ''}`;
@@ -1711,7 +1929,7 @@ function openTagEdit(code) {
       await refresh(true); renderReg(); openTagEdit(code); msg('teMsg', code + ' is free again.', true);
     } catch (e) { msg('teMsg', e.message); }
   });
-  $('tgEdit').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  placeTagEdit(code, true);
 }
 /** The item form inside the tag editor: to record a tag given out without check-in, or to update an item's details. */
 function tagItemForm(code, l, isNew) {
@@ -1754,7 +1972,7 @@ function wireTagItemForm(code, l) {
     } catch (e) { b.disabled = false; msg('teMsg', e.code === 'NETWORK' ? 'This needs signal.' : e.message); }
   };
 }
-$('teClose').onclick = () => { $('tgEdit').classList.add('hidden'); T.editing = ''; };
+$('teClose').onclick = closeTagEdit;
 $('teQueue').onclick = () => addToQueue([T.editing]);
 $('teSave').onclick = async () => {
   try {
@@ -1794,7 +2012,10 @@ function sticker(code) {
   const size = t.Tag_Size === 'B' ? 'B' : 'A';
   const el = document.createElement('div');
   el.className = 'stk stk-' + size;
-  el.innerHTML = `${stickerTitle(t.Site, size, false)}<div class="qr"></div><div class="cd">${esc(code)}</div>`;
+  // Front: the WWSC brand on top, then the QR, then the site name, then the code.
+  const site = String(t.Site || '').toUpperCase(), width = size === 'A' ? 44 : 25;
+  const fs = Math.min(size === 'A' ? 6 : 3.6, width / (Math.max(site.length, 3) * 0.72));
+  el.innerHTML = `<div class="brand">WWSC</div><div class="qr"></div><div class="site" style="font-size:${fs.toFixed(2)}mm">${esc(site)}</div><div class="cd">${esc(code)}</div>`;
   const q = el.querySelector('.qr');
   if (window.QRCode) new QRCode(q, { text: code, width: 256, height: 256, correctLevel: QRCode.CorrectLevel.M });
   return el;
@@ -2424,9 +2645,9 @@ function wireLoanRows(root, after) {
       const camp = l.type === 'Camp';
       ret.innerHTML = (l.out > 1
         ? `<div class="row"><div><label class="f">Back now</label><input type="number" data-back min="0" max="${l.out}" value="${l.out}" aria-label="Back now"></div><div><label class="f">Lost</label><input type="number" data-lost min="0" max="${l.out}" value="0" aria-label="Lost"></div></div>`
-        : `<label class="row" style="gap:8px;align-items:center;margin:0;font-weight:400"><input type="checkbox" data-lost1 style="width:auto"> Lost: it is not coming back</label>`) +
+        : `<label class="ckrow" style="margin:0;font-weight:400"><input type="checkbox" data-lost1 style="width:auto"> Lost: it is not coming back</label>`) +
         `<label class="f">Condition</label><select data-cond aria-label="Condition"><option>OK</option><option>Needs repair</option><option>Broken</option></select>` +
-        (camp ? `<label class="row" style="gap:8px;align-items:center;margin:8px 0 0;font-weight:400"><input type="checkbox" data-keep style="width:auto"> Keep it at ${esc(placeName(l.to))} for good</label>` : '') +
+        (camp ? `<label class="ckrow" style="margin:8px 0 0;font-weight:400"><input type="checkbox" data-keep style="width:auto"> Keep it at ${esc(placeName(l.to))} for good</label>` : '') +
         `<label class="f">Note (optional)</label><input data-note maxlength="200" aria-label="Note" placeholder="e.g. Strap torn">
         <button class="btn primary" data-go style="margin-top:10px;width:100%">${camp ? 'Back at ' + esc(placeName(l.from)) : 'Confirm return'}</button><div data-msg></div>`;
       ret.classList.remove('hidden');
@@ -2672,13 +2893,18 @@ function lookUpAsset(code) {
     el.innerHTML = `<div class="head"><span class="code">${esc(code)}</span><span class="res">Blank sticker</span></div><div class="why">A ${esc(deptOfPrefix(code.split('-')[0]))} asset sticker not on any item yet. Link it in Assets > Scan.</div>`;
     feedback('Repeat'); return;
   }
-  el.className = 'result ' + (a.cond === 'OK' ? 'OK' : 'Flag');
-  el.innerHTML = `<div class="head"><span class="code">${esc(code)}</span><span class="res">Asset</span></div>
-    <div class="info"><b>${esc(a.name)}</b></div>
-    <div class="info">${esc(a.dept)} · ${esc(placeName(a.loc))}${a.kind === 'Counted' ? ' · ×' + a.qty : ''} · ${esc(a.cond)}</div>
-    ${a.notes ? `<div class="info">${esc(a.notes)}</div>` : ''}
-    ${canQM() ? '<button class="btn sm" id="lkAsset" style="margin-top:8px">Open in Assets</button>' : ''}`;
+  const lent = loansOf(a.id), out = personOut(a.id);
+  const qty = a.kind === 'Counted' ? `${a.qty} in total${out ? ` · ${a.qty - out} here · ${out} lent out` : ''}` : (lent.some(l => l.type === 'Person') ? 'Lent out' : 'Not lent out');
+  el.className = 'result lk st-' + (a.cond === 'OK' ? 'camp' : 'lorry');
+  el.innerHTML = `<div class="lkhead"><span class="tagchip big asset">${esc(code)}</span><span class="pill">${esc(a.cond)}</span></div>
+    <div class="lktitle"><div><div class="dept">${esc(a.name)}</div><div class="items">${esc(a.dept)} asset</div></div></div>
+    ${lkGroup('Where', [['Location', placeName(a.loc)], [a.kind === 'Counted' ? 'Quantity' : 'Status', qty]])}
+    ${lkGroup('Lent out', lent.map(l => [l.type === 'Camp' ? 'Camp' : l.who + (l.dept ? ' (' + l.dept + ')' : ''),
+      (l.type === 'Camp' ? placeName(l.from) + ' → ' + placeName(l.to) : '') + (l.qty > 1 ? ' ×' + l.out : '') + (l.due ? (isOver(l) ? ' · overdue ' : ' · due ') + dayTime(l.due) : '')]))}
+    ${lkGroup('Notes', [['Notes', a.notes || '']])}
+    ${canQM() ? '<div class="lkact"><button class="btn sm" id="lkAsset">Open in Assets</button><button class="btn sm" id="lkLend">Lend or return</button></div>' : ''}`;
   if ($('lkAsset')) $('lkAsset').onclick = () => { openView('assets'); openAsset(a.id); };
+  if ($('lkLend')) $('lkLend').onclick = () => openLend(lent.length ? 'ret' : 'out');
   feedback('Repeat');
 }
 
