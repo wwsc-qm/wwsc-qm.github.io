@@ -95,6 +95,11 @@
   .lkrows dt{color:var(--muted)}.lkrows dd{margin:0;text-align:right;overflow-wrap:anywhere}
   .lkhist{list-style:none;margin:4px 0 0;padding:0}.lkhist li{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line);font-size:14px}
   .lkhist li:last-child{border-bottom:0}.lkhist li.undone .what{text-decoration:line-through;color:var(--muted)}.lkhist li.refused .grow{color:var(--muted)}
+  .ctadd{display:flex;gap:6px;margin-top:8px}.ctadd .ctcode{flex:1;min-width:0}.ctadd .ctn{width:56px;flex:none}.ctadd .btn{margin-top:0}
+  .ctlist .ctqty{width:64px;flex:none}.ctlist .ctone{width:64px;text-align:center;color:var(--muted);flex:none}.ctbox{margin-top:8px}
+  .linkbtn{background:none;border:0;padding:0;font:inherit;color:var(--accent);text-align:left;cursor:pointer;text-decoration:underline;text-underline-offset:2px}
+  .ctsug{border:1px solid var(--line);border-radius:10px;margin-top:4px;overflow:hidden;background:#fff}
+  .sugrow{display:block;width:100%;text-align:left;background:#fff;border:0;border-bottom:1px solid var(--line);padding:10px 12px;font:inherit;font-size:14px;color:var(--ink)}.sugrow:last-child{border-bottom:0}
   .lkact{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
   .result.lk .btn{margin-top:0;background:#fff;color:var(--accent);border:1px solid var(--line)}
   .counts{display:flex;gap:8px;margin-top:10px}
@@ -1014,7 +1019,7 @@
         <h2>Edit <span class="mono" id="teCode"></span></h2>
         <div class="row">
           <div><label class="f" for="teStatus">Status</label><select id="teStatus"></select></div>
-          <div><label class="f" for="teAsset">Asset ID</label><input id="teAsset" maxlength="40"></div>
+          <div><label class="f" for="teAsset">Reference (optional)</label><input id="teAsset" maxlength="40" placeholder="Your own ref, e.g. crate no."></div>
         </div>
         <label class="f" for="teNote">Tag note</label><input id="teNote" maxlength="200">
         <div id="teBox"></div>

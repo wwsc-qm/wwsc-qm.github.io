@@ -94,12 +94,16 @@ async function post(action, ...args) {
 async function refresh(force) {
   if (!S.auth || S.auth.role === 'Department') return;
   if (!force && Date.now() - S.lastRefresh < 20000) return;
+  const who = S.auth;
   try {
     const b = await post('bootstrap');
+    // Signed out, or signed in as someone else, while this was loading: drop the late reply.
+    if (!S.auth || S.auth !== who) return;
     S.boot = b; S.lastRefresh = Date.now(); S.online = true;
     if (b.user) { S.auth.role = b.user.role; LS.set('auth', S.auth); }
     derive(); save(); saveBoot(); renderAll();
   } catch (e) {
+    if (!S.auth || S.auth !== who) return;
     if (e.code === 'NETWORK') { S.online = false; renderSync(); } else if (e.code !== 'SIGN_IN') toast(e.message);
   }
 }
@@ -123,7 +127,7 @@ async function flush(force) {
       if (!q) return;
       const rec = S.recent.find(x => x.id === res.id);
       if (rec) Object.assign(rec, { sent: true, result: res.result, reason: res.code, message: res.message });
-      if (b) applyScan(b.states, { code: q.code, trip: q.trip, stop: q.stop, action: q.action, result: res.result, by: S.auth.name, at: q.at });
+      if (b) applyScan(b.states, { code: q.code, trip: q.trip, stop: q.stop, action: q.action, result: res.result, by: q.by || (S.auth ? S.auth.name : ''), at: q.at });
       if (q.local.result !== res.result || q.local.code !== res.code) {
         S.problems.unshift({ id: q.id, code: q.code, action: q.action, stop: q.stop, trip: q.trip, at: q.at, phone: q.local.result, server: res.result, message: res.message || 'Accepted by the server.' });
         toast(q.code + ': the server says ' + res.result + '. ' + (res.message || ''));
@@ -932,7 +936,7 @@ function renderCounter() {
     const cls = l.status === 'Waiting' ? 'waiting' : l.status === 'Rejected' ? 'rejected' : 'checked';
     return `<div class="box ${cls}" ${l.id === S.ck.lineId ? 'style="box-shadow:0 0 0 3px var(--accent)"' : ''}>
       <div class="b1"><b>Item ${ls.indexOf(l) + 1} of ${ls.length}</b><span class="st ${stg[1]}">${esc(stg[0])}</span></div>
-      <div class="items">${esc(l.items)}</div>
+      <div class="items">${esc(boxText(l))}</div>
       <div class="sub">${esc(boxMeta(l))}${l.note ? ' · ' + esc(l.note) : ''}</div>
       ${l.tag && l.status === 'Checked in' ? `<div style="margin-top:6px"><span class="tagchip ${esc(codeSite(l.tag))}">${esc(l.tag)}</span> <span class="sub">from ${esc(locName(l.from))}, checked in by ${esc(l.checkedInBy)} ${dayTime(l.checkedInAt)}</span></div>` : ''}
       ${l.status !== 'Checked in' ? `<button class="btn primary" style="margin-top:8px;width:100%" data-drop="${esc(l.id)}">Start bag drop</button>` : ''}
@@ -985,7 +989,7 @@ function renderPackList() {
     return `<div class="pk">
       <div class="p1">${ICON.box}<b>${esc(l.dept)}</b><span class="sub">Item ${mine.indexOf(l) + 1} of ${mine.length}</span><span class="stt ${k}">${esc(k === 'lorry' ? x.st[0] : PK_TABS.find(t => t[0] === k)[1])}</span></div>
       <div class="p2"><div class="thumb${l.photo ? ' photo' : ''}" ${l.photo ? `data-photo="${esc(l.id)}"` : ''}>${l.photo ? thumbImg(l.id) : l.tag ? `<span class="tagchip ${esc(codeSite(l.tag))}">${esc(l.tag.split('-')[1])}</span><span style="margin-top:3px">${esc(codeSite(l.tag))}</span>` : ICON.box + 'No tag'}</div>
-        <div class="grow"><div class="items">${esc(l.items)}</div>
+        <div class="grow"><div class="items">${esc(boxText(l))}</div>
         <div class="sub" style="margin-top:4px">${l.photo && l.tag ? `<span class="tagchip ${esc(codeSite(l.tag))}">${esc(l.tag)}</span> ` : ''}${esc(boxMeta(l))}${l.note ? ' · ' + esc(l.note) : ''}</div>
         ${l.issue ? `<div class="issue">⚠ Checked in with issue: ${esc(l.issue)}</div>` : ''}</div></div>
       <div class="strip ${k}"><span>${esc(info[0])}</span><span class="sub" style="color:inherit;opacity:.8;text-align:right">${esc(info[1] || '')}</span></div>
@@ -1217,7 +1221,7 @@ function renderDept() {
     const stg = lineStage(l, b.states, b.trips);
     const cls = l.status === 'Waiting' ? 'waiting' : l.status === 'Rejected' ? 'rejected' : 'checked';
     return `<div class="box ${cls}"><div class="b1"><b>Item ${i + 1}</b><span class="st ${stg[1]}">${esc(stg[0])}</span></div>
-      <div class="items">${esc(l.items)}</div><div class="sub">${esc(boxMeta(l))}</div>
+      <div class="items">${esc(boxText(l))}</div><div class="sub">${esc(boxMeta(l))}</div>
       ${l.tag && l.status === 'Checked in' ? `<div style="margin-top:6px"><span class="tagchip ${esc(codeSite(l.tag))}">${esc(l.tag)}</span>${l.photo ? ` <button class="linkbtn" data-photo="${esc(l.id)}">See photo</button>` : ''}</div>` : ''}
       ${l.issue ? `<div class="issue">⚠ Checked in with issue: ${esc(l.issue)}</div>` : ''}
       ${l.status !== 'Checked in' && l.status !== 'Done' ? `<div style="margin-top:8px;display:flex;gap:6px"><button class="btn sm" data-bedit="${esc(l.id)}">Edit</button><button class="btn sm" data-brm="${esc(l.id)}">Remove</button></div>` : ''}</div>`;
@@ -1439,7 +1443,6 @@ function lineEditForm(l, stage) {
   const how = stage === 'in' ? 'undo the check-in and give it a new tag' : 'undo its lorry scans (History below), then undo the check-in and give it a new tag';
   return `<details class="addbox lkform"><summary>Update details</summary>
     <label class="f">Department<select name="dept">${depts.map(d => opt(d, l.dept)).join('')}</select></label>
-    <label class="f">What is it, or what's inside<textarea name="items" rows="3" maxlength="1000">${esc(l.items)}</textarea></label>
     <div class="row">
       <label class="f">Type<select name="type">${TYPE_NAMES.map(t => opt(t, l.type || 'Box/Bag')).join('')}</select></label>
       <label class="f">Pieces<input name="pieces" type="number" min="1" max="99" value="${l.pieces || 1}"></label>
@@ -1462,9 +1465,8 @@ function wireLineEditForm(el, l, done) {
   const g = n => f.querySelector(`[name="${n}"]`);
   const say = (t, ok) => { const m = f.querySelector('.lkmsg'); m.textContent = t; m.className = 'msg lkmsg ' + (ok ? 'ok' : 'err'); };
   f.querySelector('.lksave').onclick = async () => {
-    const v = { dept: g('dept').value, items: g('items').value.trim(), type: g('type').value, pieces: g('pieces').value, size: g('size').value,
+    const v = { dept: g('dept').value, items: l.items, type: g('type').value, pieces: g('pieces').value, size: g('size').value,
       zone: g('zone').value, fragile: g('fragile').checked, long: g('long').checked, by: g('by').value.trim(), note: g('note').value.trim(), to: l.to };
-    if (!v.items) { say('Write what the item is.'); return; }
     const b = f.querySelector('.lksave'); b.disabled = true; b.textContent = 'Saving…';
     try {
       await post('updateLine', l.id, v);
@@ -1485,6 +1487,118 @@ function closeSheet() {
 }
 $('shClose').onclick = closeSheet;
 $('sheet').onclick = e => { if (e.target === $('sheet')) closeSheet(); };
+
+/** Typed items of a box: its Items text, one per line ("Wok x2" → Wok, 2). */
+function typedItems(l) {
+  return String(l.items || '').split('\n').map(x => x.replace(/^'/, '').trim()).filter(String).map(x => {
+    const m = x.match(/^(.*?)\s*[x×]\s*(\d+)\s*$/i);
+    return m && m[1] ? { name: m[1], qty: Number(m[2]) } : { name: x, qty: 1 };
+  });
+}
+function assetOf(id) { return assets().find(y => y.id === id) || { id: id, code: '', name: '(not in the register)', kind: 'Tracked', qty: 1 }; }
+/** What's in a box as plain text: typed items, then assets. */
+function boxText(l) {
+  return typedItems(l).map(t => t.name + (t.qty > 1 ? ' x' + t.qty : ''))
+    .concat((l.assets || []).map(x => { const a = assetOf(x.id); return a.name + (x.qty > 1 ? ' x' + x.qty : '') + (a.code ? ' (' + a.code + ')' : ''); }))
+    .join('\n') || '(nothing listed)';
+}
+function boxCount(l) {
+  const n = typedItems(l).length + (l.assets || []).length;
+  return n === 1 ? '1 item' : n + ' items';
+}
+
+/** One list of what's in a box: assets (tap to open) and typed items. Admin and Quartermaster can add, change and remove. */
+let ctSeq = 0;
+function lkContents(l) {
+  const typed = typedItems(l), list = l.assets || [], vid = 'ctVid' + (++ctSeq);
+  const qm = canQM() && l.status === 'Checked in';
+  const n = typed.length + list.length;
+  const aRows = list.map(x => {
+    const a = assetOf(x.id);
+    return `<li><span class="grow">${qm ? `<button class="linkbtn" data-asset="${esc(x.id)}">` : ''}<span class="mono">${esc(a.code || '')}</span> ${esc(a.name)}${qm ? '</button>' : ''}</span>
+      ${a.kind === 'Counted' ? (qm ? `<input class="ctqty" type="number" min="1" max="${a.qty}" value="${x.qty}" data-aq="${esc(x.id)}" aria-label="How many">` : `<span>×${x.qty}</span>`) : (qm ? '<span class="ctone">×1</span>' : '')}
+      ${qm ? `<button class="btn sm" data-arm="${esc(x.id)}" aria-label="Remove">✕</button>` : ''}</li>`;
+  });
+  const tRows = typed.map((t, i) => `<li><span class="grow">${esc(t.name)} <span class="sub">typed</span></span>
+      ${qm ? `<input class="ctqty" type="number" min="1" max="9999" value="${t.qty}" data-tq="${i}" aria-label="How many">` : (t.qty > 1 ? `<span>×${t.qty}</span>` : '')}
+      ${qm ? `<button class="btn sm" data-trm="${i}" aria-label="Remove">✕</button>` : ''}</li>`);
+  return `<div class="lkgrp">Items in this box${n ? ' (' + n + ')' : ''}</div>
+    ${n ? `<ul class="lkhist ctlist">${aRows.concat(tRows).join('')}</ul>` : '<p class="sub" style="margin:4px 0 0">Nothing listed yet.</p>'}
+    ${qm ? `<div class="ctadd"><input class="ctcode" placeholder="Search or type item" autocomplete="off"><input class="ctn" type="number" min="1" value="1" aria-label="How many"><button class="btn sm ctgo">Add</button><button class="btn sm ctcam">Scan</button></div>
+      <div class="ctsug hidden"></div>
+      <div class="camsm hidden ctbox" data-vid="${vid}"><video id="${vid}" playsinline muted></video><div class="camMsg hidden" id="${vid}m" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#fff;text-align:center;padding:12px"></div></div>
+      <p class="msg hidden ctmsg"></p>` : ''}`;
+}
+function wireContents(el, l, done) {
+  const q = c => el.querySelector(c);
+  el.querySelectorAll('[data-asset]').forEach(b => b.onclick = () => { if (Cam.running) Cam.stop(); closeSheet(); openView('assets'); openAsset(b.dataset.asset); });
+  if (!q('.ctadd')) return;
+  const say = (t, ok) => { const m = q('.ctmsg'); m.textContent = t; m.className = 'msg ctmsg ' + (ok ? 'ok' : 'err'); };
+  let A = (l.assets || []).map(x => ({ id: x.id, qty: x.qty })), T0 = typedItems(l), busy = false;
+  const vid = q('.ctbox').dataset.vid;
+  const stopCt = () => { if (Cam.videoId === vid) Cam.stop(); q('.ctbox').classList.add('hidden'); q('.ctcam').textContent = 'Scan'; };
+  const save = async (what) => {
+    if (busy) return; busy = true;
+    try {
+      const r = await post('lineBox', l.id, { assets: A, typed: T0 });
+      if (r.moved.length) toast(r.moved.map(m => `${assetOf(m.id).code || m.id} moved out of ${m.from}`).join(' · '));
+      else if (what) toast(what);
+      stopCt(); await refresh(true); done();
+      if (!$('sheet').classList.contains('hidden')) renderPackList();
+    } catch (e) { busy = false; say(e.code === 'NETWORK' ? 'Needs signal.' : e.message); A = (l.assets || []).map(x => ({ id: x.id, qty: x.qty })); T0 = typedItems(l); }
+  };
+  const howMany = () => Math.max(1, Math.floor(Number(q('.ctn').value)) || 1);
+  const addAsset = a => {
+    if (A.some(x => x.id === a.id)) { say(`${a.code} is already in this box.`); return; }
+    feedback('OK');
+    A = A.concat([{ id: a.id, qty: a.kind === 'Counted' ? Math.min(howMany(), a.qty) : 1 }]);
+    save(`${a.code} added`);
+  };
+  const matches = text => {
+    const t = text.trim().toLowerCase(); if (t.length < 2) return [];
+    return assets().filter(a => !A.some(x => x.id === a.id) && ((a.code || '').toLowerCase().indexOf(t) >= 0 || a.name.toLowerCase().indexOf(t) >= 0)).slice(0, 6);
+  };
+  const showSug = () => {
+    const m = matches(q('.ctcode').value), box = q('.ctsug');
+    box.innerHTML = m.map(a => `<button class="sugrow" data-pick="${esc(a.id)}"><span class="mono">${esc(a.code || '')}</span> ${esc(a.name)}${a.kind === 'Counted' ? ` <span class="sub">${a.qty} in total</span>` : ''}</button>`).join('');
+    box.classList.toggle('hidden', !m.length);
+    box.querySelectorAll('[data-pick]').forEach(b => b.onclick = () => addAsset(assets().find(a => a.id === b.dataset.pick)));
+  };
+  const addTyped = () => {
+    const text = q('.ctcode').value.trim(); if (!text) return;
+    const exact = assets().find(a => (a.code || '').toUpperCase() === text.toUpperCase());
+    if (exact) { addAsset(exact); return; }
+    if (/^[A-Z]{2,6}-\d{3,5}$/i.test(text)) { feedback('Refused'); say(`${text.toUpperCase()} is not in the asset register. To add it as a typed item, write a name instead.`); return; }
+    const same = T0.findIndex(t => t.name.toLowerCase() === text.toLowerCase());
+    if (same >= 0) { T0 = T0.map((t, k) => k === same ? { name: t.name, qty: t.qty + howMany() } : t); save(`${T0[same].name} now ×${T0[same].qty}`); return; }
+    T0 = T0.concat([{ name: text, qty: howMany() }]);
+    save(`${text} added`);
+  };
+  q('.ctcode').oninput = showSug;
+  q('.ctcode').onkeydown = e => { if (e.key === 'Enter') addTyped(); };
+  q('.ctgo').onclick = addTyped;
+  q('.ctcam').onclick = () => {
+    if (Cam.running && Cam.videoId === vid) { stopCt(); return; }
+    q('.ctbox').classList.remove('hidden'); q('.ctcam').textContent = 'Stop';
+    Cam.start(vid, vid + 'm', raw => {
+      const code = normaliseCode(raw), a = assets().find(y => (y.code || '').toUpperCase() === code);
+      if (!a) { feedback('Refused'); say(`${code} is not in the asset register.`); return; }
+      addAsset(a);
+    });
+  };
+  el.querySelectorAll('[data-arm]').forEach(b => b.onclick = () => { A = A.filter(x => x.id !== b.dataset.arm); save('Removed'); });
+  el.querySelectorAll('[data-trm]').forEach(b => b.onclick = () => { T0 = T0.filter((t, i) => i !== Number(b.dataset.trm)); save('Removed'); });
+  el.querySelectorAll('[data-aq]').forEach(i => i.onchange = () => {
+    const n = Math.floor(Number(i.value));
+    if (!(n >= 1 && n <= Number(i.max))) { say(`Choose 1 to ${i.max}.`); return; }
+    A = A.map(x => x.id === i.dataset.aq ? { id: x.id, qty: n } : x); save();
+  });
+  el.querySelectorAll('[data-tq]').forEach(i => i.onchange = () => {
+    const n = Math.floor(Number(i.value));
+    if (!(n >= 1 && n <= 9999)) { say('Choose 1 or more.'); return; }
+    T0 = T0.map((t, k) => k === Number(i.dataset.tq) ? { name: t.name, qty: n } : t); save();
+  });
+}
 
 /** One labelled group of rows on a Look up card; empty rows are left out. */
 function lkGroup(title, rows) {
@@ -1525,7 +1639,7 @@ function lookUp(code, again, into) {
   el.className = 'result lk st-' + stg[1];
   el.innerHTML = `<div class="lkhead"><span class="tagchip big ${esc(codeSite(code))}">${esc(code)}</span><span class="pill">${esc(stg[0])}</span></div>
     <div class="lktitle">${line.photo ? `<div class="photo" data-photo="${esc(line.id)}">${thumbImg(line.id)}</div>` : ''}
-      <div><div class="dept">${esc(line.dept)}${line.fragile ? ' <span class="frag">Fragile</span>' : ''}</div><div class="items">${esc(line.items)}</div></div></div>
+      <div><div class="dept">${esc(line.dept)}${line.fragile ? ' <span class="frag">Fragile</span>' : ''}</div><div class="items">${esc(boxCount(line))}</div></div></div>
     ${line.issue ? `<div class="lkissue">⚠ ${esc(line.issue)}</div>` : ''}
     <div class="lknext"><span>Next step</span>${esc(next)}</div>
     ${lkGroup('Box', [['Pieces · size', box]])}
@@ -1533,10 +1647,11 @@ function lookUp(code, again, into) {
     ${lkGroup('People and time', [['Packed by', line.by || ''], ['Checked in', [line.checkedInBy, dayTime(line.checkedInAt)].filter(Boolean).join(' · ')],
       ['On lorry', trip ? `${trip.name} · loaded at ${locName(st.loadStop)} · ${dayTime(st.loadAt)}` : ''],
       ['Unloaded', !trip && st.unloadAt && st.unloadAt >= since ? `${locName(st.unloadStop)} · ${dayTime(st.unloadAt)}` : '']])}
+    ${lkContents(line)}
     ${canQM() ? `${lineEditForm(line, stg[1])}<div class="lk-hist"><div class="lkgrp">History</div><p class="sub" style="margin:4px 0 0">Loading…</p></div>
     <div class="lkact"><button class="btn sm lk-edit">Edit tag</button>${stg[1] === 'in' ? '<button class="btn sm lk-undo">Undo check-in</button>' : ''}</div>` : ''}`;
   const q = c => el.querySelector(c);
-  if (canQM()) { loadLkHistory(code, el); wireLineEditForm(el, line, () => lookUp(code, true, into)); }
+  if (canQM()) { loadLkHistory(code, el); wireLineEditForm(el, line, () => lookUp(code, true, into)); wireContents(el, line, () => lookUp(code, true, into)); }
   if (q('.lk-edit')) q('.lk-edit').onclick = () => { closeSheet(); T.sub = 'reg'; T.pendingEdit = code; openView('tags'); };
   if (q('.lk-undo')) q('.lk-undo').onclick = async () => { await undoCheckIn(line.id); if (!(S.lines[line.id] && S.lines[line.id].status === 'Checked in')) { if (into) closeSheet(); else { el.className = 'result'; el.innerHTML = ''; } } };
   wirePhotos(el);
@@ -1907,20 +2022,22 @@ function openTagEdit(code) {
   const l = (S.lineByTag || {})[code];
   $('teBox').innerHTML = l ? `<div class="card" style="background:#f7fafb;margin:10px 0 0">
       <b>On ${esc(l.dept)}'s item</b> <span class="sub">· ${esc(lineStage(l)[0])}</span>
-      <div class="items" style="white-space:pre-line;margin:4px 0">${esc(l.items)}</div><div class="sub">${esc(boxMeta(l))}</div>
+      <div class="items" style="white-space:pre-line;margin:4px 0">${esc(boxText(l))}</div><div class="sub">${esc(boxMeta(l))}</div>
       ${l.issue ? `<div class="sub" style="color:var(--flag);margin-top:4px">${esc(l.issue)}</div>` : ''}
       <details class="addbox"><summary>Update details</summary>${tagItemForm(code, l, false)}</details>
+      <div class="tecontents">${lkContents(l)}</div>
       <p class="muted" style="margin:12px 0 6px"><b>Tag handed back to QM?</b> Free it so it can be used again:</p>
       <div style="display:flex;flex-direction:column;gap:6px">
         <button class="btn sm" data-rel="done">Item finished: keep its history, free the tag</button>
         <button class="btn sm" data-rel="retag">Item still going: it needs a new tag</button>
         <button class="btn sm" data-rel="remove" style="color:var(--bad)">Item not going: take it off the list</button>
       </div></div>`
-    : `<p class="muted" style="margin-top:10px">Free: not on any item this camp.</p>
+    : `<p class="muted" style="margin-top:10px">Free: not on any item this camp. To add items and assets, check it in on a box first.</p>
       ${packingOn() ? `<details class="addbox"><summary>Given out without check-in? Record what it's on</summary>
         <p class="muted" style="margin:6px 0 0">For a tag handed out at the last minute. The item goes on the packing list as checked in, marked <b>not inspected at QM</b>, so it can be scanned onto the lorry and shows in the reports.</p>
         ${tagItemForm(code, null, true)}</details>` : ''}`;
   wireTagItemForm(code, l);
+  if (l && $('teBox').querySelector('.tecontents')) wireContents($('teBox').querySelector('.tecontents'), l, () => openTagEdit(code));
   $('teBox').querySelectorAll('[data-rel]').forEach(b => b.onclick = async () => {
     const what = { done: 'mark the item finished', retag: 'send the item back to Waiting for a new tag', remove: 'take the item off the packing list' }[b.dataset.rel];
     if (!await ask(`Free ${code} and ${what}?`)) return;
@@ -1943,7 +2060,7 @@ function tagItemForm(code, l, isNew) {
       <div><label class="f" for="tiDept">Department</label><select id="tiDept">${(isNew ? '<option value="">Choose…</option>' : '') + depts.map(d => opt(d, l ? l.dept : '')).join('')}</select></div>
       <div><label class="f" for="tiType">Type</label><select id="tiType">${TYPE_NAMES.map(t => opt(t, l ? l.type : 'Box/Bag')).join('')}</select></div>
     </div>
-    <label class="f" for="tiItems">What is it, or what's inside</label><textarea id="tiItems" rows="2" maxlength="1000" placeholder="e.g. 12 bamboo poles, 3 m">${esc(l ? l.items : '')}</textarea>
+    ${isNew ? `<label class="f" for="tiItems">What is it, or what's inside</label><textarea id="tiItems" rows="2" maxlength="1000" placeholder="e.g. 12 bamboo poles, 3 m"></textarea>` : ''}
     <div class="row">
       <div style="flex:0 0 30%"><label class="f" for="tiPieces">Pieces</label><input id="tiPieces" type="number" min="1" max="99" value="${l ? l.pieces : 1}"></div>
       <div><label class="f" for="tiZone">Drop-off zone at ${esc(st.name || site)}</label><select id="tiZone"><option value="">Not set</option>${st.zones.map(z => opt(z, l ? l.zone : '')).join('')}</select></div>
@@ -1959,10 +2076,10 @@ function tagItemForm(code, l, isNew) {
 function wireTagItemForm(code, l) {
   if (!$('tiSave')) return;
   $('tiSave').onclick = async () => {
-    const v = { dept: $('tiDept').value, items: $('tiItems').value.trim(), type: $('tiType').value, pieces: $('tiPieces').value,
+    const v = { dept: $('tiDept').value, items: $('tiItems') ? $('tiItems').value.trim() : l.items, type: $('tiType').value, pieces: $('tiPieces').value,
       to: codeSite(code), zone: $('tiZone').value, note: $('tiNote').value.trim(), size: l ? l.size : 'M', fragile: l ? l.fragile : false, long: l ? l.long : false };
     if (!v.dept) { msg('teMsg', 'Choose the department.'); return; }
-    if (!v.items) { msg('teMsg', 'Write what the item is.'); return; }
+    if (!v.items && !l) { msg('teMsg', 'Write what the item is.'); return; }
     const b = $('tiSave'); b.disabled = true;
     try {
       if (l) await post('updateLine', l.id, v);
@@ -2898,7 +3015,9 @@ function lookUpAsset(code) {
   el.className = 'result lk st-' + (a.cond === 'OK' ? 'camp' : 'lorry');
   el.innerHTML = `<div class="lkhead"><span class="tagchip big asset">${esc(code)}</span><span class="pill">${esc(a.cond)}</span></div>
     <div class="lktitle"><div><div class="dept">${esc(a.name)}</div><div class="items">${esc(a.dept)} asset</div></div></div>
-    ${lkGroup('Where', [['Location', placeName(a.loc)], [a.kind === 'Counted' ? 'Quantity' : 'Status', qty]])}
+    ${lkGroup('Where', [['Location', placeName(a.loc)], [a.kind === 'Counted' ? 'Quantity' : 'Status', qty],
+      ['Packed in', Object.values(S.lines).filter(l => l.status === 'Checked in' && l.tag && (l.assets || []).some(x => x.id === a.id))
+        .map(l => { const x = l.assets.find(y => y.id === a.id); return l.tag + (a.kind === 'Counted' ? ' ×' + x.qty : '') + ' · to ' + locName(l.to); }).join(', ')]])}
     ${lkGroup('Lent out', lent.map(l => [l.type === 'Camp' ? 'Camp' : l.who + (l.dept ? ' (' + l.dept + ')' : ''),
       (l.type === 'Camp' ? placeName(l.from) + ' → ' + placeName(l.to) : '') + (l.qty > 1 ? ' ×' + l.out : '') + (l.due ? (isOver(l) ? ' · overdue ' : ' · due ') + dayTime(l.due) : '')]))}
     ${lkGroup('Notes', [['Notes', a.notes || '']])}
