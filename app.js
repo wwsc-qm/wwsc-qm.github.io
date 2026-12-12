@@ -2746,8 +2746,38 @@ function renderAssetInfo(a) {
     <div class="asstat${over ? ' over' : mine.length ? ' out' : ''}">${status}${who ? `<div class="who">${who}</div>` : ''}</div>`;
   if (a.photo) wirePhotos($('asInfo'));
   const camp = mine.find(l => l.type === 'Camp');
-  $('asActs').innerHTML = (!camp ? `<button class="btn" data-p="move">Move</button>` : '') + `<button class="btn" data-p="edit">Edit details</button>`;
+  $('asActs').innerHTML = (!camp ? `<button class="btn" data-p="move">Move</button>` : '') + `<button class="btn" data-p="edit">Edit details</button>`
+    + (a.kind === 'Tracked' && canQM() ? `<button class="btn" id="asCopyBtn">Add copies</button>
+      <div class="card hidden" id="asCopy" style="background:#f7fafb;margin:0;grid-column:1/-1">
+        <label class="f" for="asCopyN">How many more of this?</label>
+        <input id="asCopyN" type="number" min="1" max="50" value="1" style="max-width:120px">
+        <p class="sub" style="margin:6px 0 0">Same department, place, notes and photo. Items with this name are numbered 001, 002, …, each gets its own sticker.</p>
+        <div class="row" style="margin-top:10px"><button class="btn" id="asCopyGo">Add</button><button class="btn primary" id="asCopyPrint">Add and print stickers</button></div>
+        <div id="asCopyMsg"></div></div>` : '');
   $('asActs').querySelectorAll('[data-p]').forEach(b => b.onclick = () => openAsset(a.id, b.dataset.p));
+  if ($('asCopyBtn')) {
+    $('asCopyBtn').onclick = () => $('asCopy').classList.toggle('hidden');
+    const go = async andPrint => {
+      const n = Math.floor(Number($('asCopyN').value));
+      if (!(n >= 1 && n <= 50)) { msg('asCopyMsg', 'Choose 1 to 50.'); return; }
+      const btns = [$('asCopyGo'), $('asCopyPrint')]; btns.forEach(b => { b.disabled = true; });
+      try {
+        const r = await post('assetCopy', a.id, n);
+        setAssets(r.assets);
+        if (andPrint) {
+          let t;
+          try { t = await post('assetTagMany', r.ids); }
+          catch (e) { openAsset(a.id); toast(`${n} added, but not tagged yet: ${e.code === 'NETWORK' ? 'no signal' : e.message}.`); return; }
+          setAssets(t.assets);
+          printAssetStickers(r.ids.map(id => ({ code: t.codes[id], name: (assetById(id) || {}).name, dept: a.dept })).filter(x => x.code));
+          toast(`${n} added and tagged.`);
+        } else toast(n === 1 ? '1 copy added.' : `${n} copies added.`);
+        openAsset(a.id);
+      } catch (e) { btns.forEach(b => { b.disabled = false; }); msg('asCopyMsg', e.code === 'NETWORK' ? 'Adding needs signal.' : e.message); }
+    };
+    $('asCopyGo').onclick = () => go(false);
+    $('asCopyPrint').onclick = () => go(true);
+  }
 }
 document.querySelectorAll('#asEdit .asClose').forEach(b => b.onclick = () => openAsset(A.edit));
 
