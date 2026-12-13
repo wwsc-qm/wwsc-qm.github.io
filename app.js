@@ -2995,8 +2995,8 @@ $('asBBtn').onclick = async () => {
 const ASSET_SIZES = {
   T: { page: 'T', scale: 0.62, dept: false, lines: 2, roll: 'For <b>3 × 5 cm hang tags</b>. Load the <b>DK-22210</b> roll (29 mm continuous), paper <b>29 × 38 mm</b>, scale 100%. Stick it with the top edge at the tag\'s far end, so the hole stays clear.' },
   S: { page: 'B', scale: 0.8, dept: false, lines: 2, roll: 'Load the <b>DK-22210</b> roll (29 mm continuous). In the print window choose paper <b>29 × 45 mm</b>, scale 100%.' },
-  M: { page: 'C', scale: 1, dept: true, lines: 3, roll: 'Load <b>DK-11209</b> labels (29 × 62 mm), or the <b>DK-22210</b> roll with paper <b>29 × 62 mm</b>. Scale 100%.' },
-  L: { page: 'A', scale: 1.35, dept: true, lines: 3, roll: 'Load the <b>DK-22223</b> roll (50 mm continuous). In the print window choose paper <b>50 × 65 mm</b>, scale 100%.' }
+  M: { page: 'C', scale: 1, dept: false, lines: 3, roll: 'Load <b>DK-11209</b> labels (29 × 62 mm), or the <b>DK-22210</b> roll with paper <b>29 × 62 mm</b>. Scale 100%.' },
+  L: { page: 'A', scale: 1.35, dept: false, lines: 3, roll: 'Load the <b>DK-22223</b> roll (50 mm continuous). In the print window choose paper <b>50 × 65 mm</b>, scale 100%.' }
 };
 function showSizeHint() { document.querySelectorAll('.asSizeHint').forEach(el => { el.innerHTML = ASSET_SIZES[assetSize()].roll; }); }
 function assetSize() { const z = LS.get('assetSize', 'M'); return ASSET_SIZES[z] ? z : 'M'; }
