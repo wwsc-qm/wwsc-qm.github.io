@@ -61,6 +61,7 @@ function derive() {
   S.trips = {}; b.trips.forEach(t => { S.trips[t.id] = t; });
   S.locs = {}; b.locations.forEach(l => { S.locs[l.id] = l; });
   S.states = JSON.parse(JSON.stringify(b.states || {}));
+  S.tagBoxes = b.tagBoxes || {};
   S.lines = {}; S.lineByTag = {};
   (b.lines || []).forEach(l => { S.lines[l.id] = l; if (l.tag && l.status === 'Checked in') S.lineByTag[l.tag] = l; });
   S.queue.forEach(q => applyScan(S.states, { code: q.code, trip: q.trip, stop: q.stop, action: q.action, result: q.local.result, by: S.auth ? S.auth.name : '', at: q.at }));
@@ -1607,6 +1608,12 @@ function boxCount(l) {
   return n === 1 ? '1 item' : n + ' items';
 }
 
+/** A free tag treated as a box (filled in before check-in, or kept from last time). */
+function freeTagBox(code) {
+  const tb = (S.tagBoxes || {})[code] || { items: '', assets: [] };
+  return { id: '', tag: code, items: tb.items, assets: tb.assets, status: 'Checked in', free: true, dept: '', to: codeSite(code) };
+}
+
 /** One list of what's in a box: assets (tap to open) and typed items. Admin and Quartermaster can add, change and remove. */
 let ctSeq = 0;
 function lkContents(l) {
@@ -1640,7 +1647,7 @@ function wireContents(el, l, done) {
   const save = async (what) => {
     if (busy) return; busy = true;
     try {
-      const r = await post('lineBox', l.id, { assets: A, typed: T0 });
+      const r = l.free ? await post('tagBox', l.tag, { assets: A, typed: T0 }) : await post('lineBox', l.id, { assets: A, typed: T0 });
       if (r.moved.length) toast(r.moved.map(m => `${assetOf(m.id).code || m.id} moved out of ${m.from}`).join(' · '));
       else if (what) toast(what);
       stopCt(); await refresh(true); done();
@@ -1719,7 +1726,8 @@ function lookUp(code, again, into) {
     el.className = 'result Refused';
     el.innerHTML = `<div class="head"><span class="code">${esc(code)}</span><span class="res">Not checked in</span></div>
       <div class="info">${esc((S.locs[codeSite(code)] || {}).name || codeSite(code))} tag · ${esc(tag.status)}</div>
-      <div class="why">This tag is not on any item for this camp. Send the item to the QM counter.</div>`;
+      <div class="why">This tag is not on any item for this camp. Send the item to the QM counter.</div>
+      ${(S.tagBoxes || {})[code] ? `<div class="info" style="margin-top:6px;white-space:pre-line"><b>Already listed for this box:</b>\n${esc(boxText(freeTagBox(code)))}</div>` : ''}`;
     feedback('Refused'); return;
   }
   const stg = lineStage(line);
@@ -2133,12 +2141,13 @@ function openTagEdit(code) {
         <button class="btn sm" data-rel="retag">Item still going: it needs a new tag</button>
         <button class="btn sm" data-rel="remove" style="color:var(--bad)">Item not going: take it off the list</button>
       </div></div>`
-    : `<p class="muted" style="margin-top:10px">Free: not on any item this camp. To add items and assets, check it in on a box first.</p>
+    : `<p class="muted" style="margin-top:10px">Free: not on any item this camp. You can list what's inside the box now: it moves onto the box when it's checked in, and comes back to this tag when the box is released.</p>
+      ${canQM() && (t.Status || 'Active') !== 'Retired' ? `<div class="tecontents">${lkContents(freeTagBox(code))}</div>` : ''}
       ${packingOn() ? `<details class="addbox"><summary>Given out without check-in? Record what it's on</summary>
         <p class="muted" style="margin:6px 0 0">For a tag handed out at the last minute. The item goes on the packing list as checked in, marked <b>not inspected at QM</b>, so it can be scanned onto the lorry and shows in the reports.</p>
         ${tagItemForm(code, null, true)}</details>` : ''}`;
   wireTagItemForm(code, l);
-  if (l && $('teBox').querySelector('.tecontents')) wireContents($('teBox').querySelector('.tecontents'), l, () => openTagEdit(code));
+  if ($('teBox').querySelector('.tecontents')) wireContents($('teBox').querySelector('.tecontents'), l || freeTagBox(code), () => openTagEdit(code));
   $('teBox').querySelectorAll('[data-rel]').forEach(b => b.onclick = async () => {
     const what = { done: 'mark the item finished', retag: 'send the item back to Waiting for a new tag', remove: 'take the item off the packing list' }[b.dataset.rel];
     if (!await ask(`Free ${code} and ${what}?`)) return;
@@ -2388,13 +2397,16 @@ function renderAssetRows() {
   const n = untagged.length ? Math.min(untagged.length, 100) : Math.min(rows.length, 100);
   pb.disabled = !rows.length || !!A.link;
   pb.textContent = untagged.length ? `Tag and print ${n}` : rows.length ? `Reprint ${n}` : 'Tag and print';
+  const boxIdx = {};
+  Object.values(S.lines || {}).forEach(l => { if (l.status === 'Checked in' && l.tag) (l.assets || []).forEach(x => { boxIdx[x.id] = l; }); });
+  Object.keys(S.tagBoxes || {}).forEach(c => S.tagBoxes[c].assets.forEach(x => { if (!boxIdx[x.id]) boxIdx[x.id] = { tag: c }; }));
   const outOf = a => { const lo = loansOf(a.id); return lo.length ? { over: lo.some(isOver), who: lo.map(l => l.type === 'Camp' ? placeName(l.to) : l.who).join(', ') } : null; };
   $('asRows').innerHTML = (shown.length ? '<li class="ashead"><span>Name</span><span class="c">Department</span><span class="c">Place</span><span class="c q">Qty</span><span class="c">Condition</span><span class="tg">Tag</span></li>' : '') +
-    shown.map(a => { const o = outOf(a); return `<li class="asrow" data-as="${esc(a.id)}">
+    shown.map(a => { const o = outOf(a), bx = boxIdx[a.id]; return `<li class="asrow" data-as="${esc(a.id)}">
       <span><span class="nm2">${esc(a.name)}</span>
-        <div class="sub sub2">${esc(a.dept)} · ${esc(placeName(a.loc))}${a.kind === 'Counted' ? ' · ×' + a.qty : ''}${a.cond !== 'OK' ? ` · <span class="cond bad">${esc(a.cond)}</span>` : ''}${o ? ` · <span class="cond ${o.over ? 'bad' : 'out'}">${o.over ? 'Overdue' : 'Lent'}: ${esc(o.who)}</span>` : ''}</div></span>
+        <div class="sub sub2">${esc(a.dept)} · ${esc(placeName(a.loc))}${bx ? ' · in ' + esc(bx.tag) : ''}${a.kind === 'Counted' ? ' · ×' + a.qty : ''}${a.cond !== 'OK' ? ` · <span class="cond bad">${esc(a.cond)}</span>` : ''}${o ? ` · <span class="cond ${o.over ? 'bad' : 'out'}">${o.over ? 'Overdue' : 'Lent'}: ${esc(o.who)}</span>` : ''}</div></span>
       <span class="c">${esc(a.dept)}</span>
-      <span class="c${a.loc ? '' : ' muted'}">${esc(placeName(a.loc))}</span>
+      <span class="c${a.loc ? '' : ' muted'}">${esc(placeName(a.loc))}${bx ? `<br><span class="tagchip ${esc(codeSite(bx.tag))}" style="font-size:11px;margin-top:3px">in ${esc(bx.tag)}</span>` : ''}</span>
       <span class="c q">${a.kind === 'Counted' ? a.qty : '1'}</span>
       ${a.cond === 'OK' && o ? `<span class="c cond ${o.over ? 'bad' : 'out'}" title="${esc(o.who)}">${o.over ? 'Overdue' : 'Lent'}</span>` : `<span class="c${a.cond === 'OK' ? ' muted' : ' cond bad'}">${esc(a.cond)}</span>`}
       <span class="tg">${a.code ? `<span class="code4">${esc(a.code)}</span>` : '<span class="notag">No tag</span>'}</span></li>`; }).join('') +
@@ -2512,7 +2524,7 @@ function renderAssetTag(a) {
   const el = $('asEdTag');
   if (!a) { el.innerHTML = ''; return; }
   el.innerHTML = a.code
-    ? `<div class="row" style="align-items:center;flex-wrap:wrap;gap:6px"><span class="code4" style="font-size:16px">${esc(a.code)}</span><span class="grow"></span>
+    ? `<div class="row" style="align-items:center;flex-wrap:wrap;gap:6px"><span class="code4" style="font-size:16px;flex:none;white-space:nowrap">${esc(a.code)}</span><span class="grow"></span>
         <button class="btn sm" id="asPrint1">Print sticker</button><button class="btn sm" id="asRescan">Use another sticker</button></div>`
     : `<div class="tagnudge"><b>Not tagged yet.</b> Tag it so anyone can scan it, find it and move it.
         <div class="row" style="margin-top:8px;flex-wrap:wrap;gap:6px"><button class="btn primary" id="asTagNew">Print a sticker now</button><button class="btn" id="asTagScan">Scan a blank sticker</button></div></div>`;
@@ -2828,12 +2840,78 @@ function loanRow(l) {
 }
 
 /** The item's details and lending status (Assets). Lending itself happens in Lend & Return. */
+/** Where a checked-in box is now, in words: "Checked in at Northwest", "On Lorry 2 to Murni", "At Murni, Mess Hall", "Back at Central". */
+function boxWhere(l) {
+  if (l.free) return 'Box not checked in yet';
+  const st = lineStage(l), k = st[1], s = S.states[l.tag] || {};
+  if (k === 'lorry') { const t = S.trips[s.onTrip] || {}; return `On ${t.name || 'a lorry'}${t.direction === 'Home' ? ', going home to ' + locName(l.returnTo) : ', going to ' + locName(l.to)}`; }
+  if (k === 'camp') return `At ${locName(s.unloadStop || l.to)}${l.zone ? ', ' + l.zone : ''}`;
+  if (k === 'home') return `Back at ${locName(s.unloadStop || l.returnTo)}`;
+  return `Checked in at ${locName(l.from)}, waiting for a lorry to ${locName(l.to)}`;
+}
+/** The box (lorry tag) an asset is packed in, on its page. Admin and Quartermaster can put it in a box or take it out. */
+function boxOfAsset(id) {
+  const l = Object.values(S.lines).find(l => l.status === 'Checked in' && l.tag && (l.assets || []).some(x => x.id === id));
+  if (l) return l;
+  const code = Object.keys(S.tagBoxes || {}).find(c => S.tagBoxes[c].assets.some(x => x.id === id));
+  return code ? freeTagBox(code) : null;
+}
+function renderAssetBox(a) {
+  const el = $('asBox'); if (!el) return;
+  const box = boxOfAsset(a.id), qm = canQM();
+  if (!box && !qm) { el.innerHTML = ''; return; }
+  const x = box ? box.assets.find(y => y.id === a.id) : null;
+  el.innerHTML = `<div class="asboxcard">
+    <div class="sub" style="font-weight:700;text-transform:uppercase;letter-spacing:.5px;font-size:11px">Box</div>
+    ${box ? `<div class="row" style="align-items:center;gap:8px;margin-top:4px"><span class="tagchip ${esc(codeSite(box.tag))}" style="flex:none">${esc(box.tag)}</span>
+        <span class="grow">${esc(box.dept || (box.free ? locName(box.to) + ' tag' : ''))}${a.kind === 'Counted' ? ' · ×' + x.qty + ' in this box' : ''}</span></div>
+      <div style="margin-top:6px;font-weight:700">${esc(boxWhere(box))}</div>
+      ${qm ? `<div class="row" style="margin-top:8px"><button class="btn sm" id="abOpen">Open box</button><button class="btn sm" id="abOut">Take out of box</button></div>` : ''}`
+    : `<p class="sub" style="margin:4px 0 0">Not in a box.</p>
+      <div class="row" style="margin-top:8px;align-items:center"><input id="abCode" placeholder="Box tag, e.g. MRN-0001" autocapitalize="characters" autocomplete="off">
+        ${a.kind === 'Counted' ? `<input id="abN" type="number" min="1" max="${a.qty}" value="${freeOf(a)}" style="width:70px;flex:none" aria-label="How many">` : ''}
+        <button class="btn sm" id="abGo" style="flex:none">Put in</button><button class="btn sm" id="abCam" style="flex:none">Scan</button></div>
+      <div class="camsm hidden" id="abBox" style="margin-top:8px"><video id="abVid" playsinline muted></video><div class="camMsg hidden" id="abVidm" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#fff;text-align:center;padding:12px"></div></div>`}
+    <div id="abMsg"></div></div>`;
+  const stopAb = () => { if (Cam.videoId === 'abVid') Cam.stop(); if ($('abBox')) $('abBox').classList.add('hidden'); if ($('abCam')) $('abCam').textContent = 'Scan'; };
+  const save = async (line, list, done) => {
+    try {
+      const r = line.free ? await post('tagBox', line.tag, { assets: list }) : await post('lineBox', line.id, { assets: list });
+      stopAb(); await refresh(true);
+      toast(r.moved && r.moved.length ? `${done} (moved out of ${r.moved[0].from})` : done);
+      renderAssetInfo(assetById(a.id) || a);
+    } catch (e) { msg('abMsg', e.code === 'NETWORK' ? 'Needs signal.' : e.message); }
+  };
+  if ($('abOpen')) $('abOpen').onclick = () => { if (box.free) { T.sub = 'reg'; T.pendingEdit = box.tag; openView('tags'); } else openSheet(box.tag); };
+  if ($('abOut')) $('abOut').onclick = async () => {
+    if (!await ask(`Take ${a.code || a.name} out of box ${box.tag}?`, { ok: 'Take out', cancel: 'Keep it in' })) return;
+    save(box, box.assets.filter(y => y.id !== a.id).map(y => ({ id: y.id, qty: y.qty })), `Taken out of ${box.tag}`);
+  };
+  const putIn = raw => {
+    const code = normaliseCode(raw || '');
+    if (!code) { msg('abMsg', 'Type or scan the box tag.'); return; }
+    const line = S.lineByTag[code] || (S.tags[code] && S.tags[code].status !== 'Retired' ? freeTagBox(code) : null);
+    if (!line) { feedback('Refused'); msg('abMsg', `${code} is not a box tag in the register.`); return; }
+    feedback('OK');
+    const n = a.kind === 'Counted' ? Math.min(a.qty, Math.max(1, Math.floor(Number($('abN').value)) || 1)) : 1;
+    save(line, (line.assets || []).filter(y => y.id !== a.id).map(y => ({ id: y.id, qty: y.qty })).concat([{ id: a.id, qty: n }]), `Put in ${code}`);
+  };
+  if ($('abGo')) $('abGo').onclick = () => putIn($('abCode').value);
+  if ($('abCode')) $('abCode').onkeydown = e => { if (e.key === 'Enter') putIn(e.target.value); };
+  if ($('abCam')) $('abCam').onclick = () => {
+    if (Cam.running && Cam.videoId === 'abVid') { stopAb(); return; }
+    $('abBox').classList.remove('hidden'); $('abCam').textContent = 'Stop';
+    Cam.start('abVid', 'abVidm', raw => { stopAb(); putIn(raw); });
+  };
+}
+
 function renderAssetInfo(a) {
   if (!a) { $('asInfo').innerHTML = ''; $('asActs').innerHTML = ''; return; }
   const mine = loansOf(a.id), people = mine.filter(l => l.type === 'Person');
   const outN = people.reduce((n, l) => n + l.out, 0), free = freeOf(a), over = mine.some(isOver);
   const fact = (k, v, cls) => `<div><small>${k}</small><span${cls ? ` class="${cls}"` : ''}>${v}</span></div>`;
-  const status = !mine.length ? (a.kind === 'Counted' ? `<b>All ${a.qty} in</b> at ${esc(placeName(a.loc))}` : `<b>In</b> at ${esc(placeName(a.loc))}`)
+  const inBox = boxOfAsset(a.id);
+  const status = !mine.length ? (inBox ? `<b>Packed in ${esc(inBox.tag)}</b> · ${esc(boxWhere(inBox))}` : a.kind === 'Counted' ? `<b>All ${a.qty} in</b> at ${esc(placeName(a.loc))}` : `<b>In</b> at ${esc(placeName(a.loc))}`)
     : (a.kind === 'Counted' ? `<b>${outN} lent out · ${free} in</b>` : people.length ? '<b>Lent out</b>' : `<b>At ${esc(placeName(a.loc))}</b>`) + (over ? ' · <b style="color:var(--bad)">Overdue</b>' : '');
   const who = mine.map(l => l.type === 'Camp'
     ? `Lent by ${esc(placeName(l.from))} to ${esc(placeName(l.to))}${l.due ? ' · due ' + dayTime(l.due) : ''}`
@@ -2844,8 +2922,10 @@ function renderAssetInfo(a) {
     <div class="asfacts">${fact('Place', esc(placeName(a.loc)))}${fact('Quantity', a.kind === 'Counted' ? a.qty : '1')}
       ${fact('Condition', esc(a.cond), a.cond === 'OK' ? '' : 'cond bad')}${fact(a.oldId ? 'Old ID' : 'Tag', a.oldId ? esc(a.oldId) : (a.code ? esc(a.code) : 'No tag yet'))}</div>
     ${a.notes ? `<p class="muted" style="margin:8px 0 0">${esc(a.notes)}</p>` : ''}
-    <div class="asstat${over ? ' over' : mine.length ? ' out' : ''}">${status}${who ? `<div class="who">${who}</div>` : ''}</div>`;
+    <div class="asstat${over ? ' over' : mine.length ? ' out' : ''}">${status}${who ? `<div class="who">${who}</div>` : ''}</div>
+    <div id="asBox"></div>`;
   if (a.photo) wirePhotos($('asInfo'));
+  renderAssetBox(a);
   const camp = mine.find(l => l.type === 'Camp');
   $('asActs').innerHTML = (!camp ? `<button class="btn" data-p="move">Move</button>` : '') + `<button class="btn" data-p="edit">Edit details</button>`
     + (a.kind === 'Tracked' && canQM() ? `<button class="btn" id="asCopyBtn">Add copies</button>
@@ -3147,8 +3227,8 @@ function lookUpAsset(code) {
   el.innerHTML = `<div class="lkhead"><span class="tagchip big asset">${esc(code)}</span><span class="pill">${esc(a.cond)}</span></div>
     <div class="lktitle"><div><div class="dept">${esc(a.name)}</div><div class="items">${esc(a.dept)} asset</div></div></div>
     ${lkGroup('Where', [['Location', placeName(a.loc)], [a.kind === 'Counted' ? 'Quantity' : 'Status', qty],
-      ['Packed in', Object.values(S.lines).filter(l => l.status === 'Checked in' && l.tag && (l.assets || []).some(x => x.id === a.id))
-        .map(l => { const x = l.assets.find(y => y.id === a.id); return l.tag + (a.kind === 'Counted' ? ' ×' + x.qty : '') + ' · to ' + locName(l.to); }).join(', ')]])}
+      ['Packed in', (b => b ? b.tag + (a.kind === 'Counted' ? ' ×' + b.assets.find(y => y.id === a.id).qty : '') : '')(boxOfAsset(a.id))],
+      ['Box is now', (b => b ? boxWhere(b) : '')(boxOfAsset(a.id))]])}
     ${lkGroup('Lent out', lent.map(l => [l.type === 'Camp' ? 'Camp' : l.who + (l.dept ? ' (' + l.dept + ')' : ''),
       (l.type === 'Camp' ? placeName(l.from) + ' → ' + placeName(l.to) : '') + (l.qty > 1 ? ' ×' + l.out : '') + (l.due ? (isOver(l) ? ' · overdue ' : ' · due ') + dayTime(l.due) : '')]))}
     ${lkGroup('Notes', [['Notes', a.notes || '']])}
