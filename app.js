@@ -669,7 +669,7 @@ function renderReport(r) {
     ${canQM() && r.recent && r.recent.length ? `<div class="card">
       <h2>Latest scans</h2>
       <p class="muted" style="margin-top:-6px">Undo goes back one step for that tag. Only its newest scan can be undone.</p>
-      <ul class="list">${r.recent.map(x => `<li><span class="grow"><span class="mono">${esc(x.code)}</span> ${x.action === 'Load' ? 'loaded at' : 'unloaded at'} ${esc(locName(x.stop))}<div class="sub">${esc(x.by)} · ${dayTime(x.at)}</div></span>${x.canUndo ? `<button class="btn sm" data-rundo="${esc(x.id)}">Undo</button>` : ''}</li>`).join('')}</ul>
+      <ul class="list">${r.recent.map(x => `<li><span class="grow"><span class="mono">${esc(x.code)}</span> ${x.action === 'Load' ? 'loaded at' : 'unloaded at'} ${esc(locName(x.stop))}<div class="sub">${x.manual ? 'Manual by ' : ''}${esc(x.by)} · ${dayTime(x.at)}</div></span>${x.canUndo ? `<button class="btn sm" data-rundo="${esc(x.id)}">Undo</button>` : ''}</li>`).join('')}</ul>
     </div>` : ''}
     <div class="card">
       <h2>Flagged and refused (${r.issues.length})</h2>
@@ -973,7 +973,7 @@ function renderPackList() {
     .filter(x => (!S.ck.dept || x.l.dept === S.ck.dept) && (!q || [x.l.items, x.l.tag, x.l.dept, x.l.zone].join(' ').toLowerCase().indexOf(q) >= 0));
   const count = k => k === 'all' ? all.length : all.filter(x => x.st[1] === k).length;
   $('pkTabs').innerHTML = PK_TABS.map(t => `<button data-pk="${t[0]}" class="${t[0] === S.ck.tab ? 'on' : ''}">${t[1]}<small>${count(t[0])}</small></button>`).join('');
-  $('pkTabs').querySelectorAll('[data-pk]').forEach(b => b.onclick = () => { S.ck.tab = b.dataset.pk; renderPackList(); });
+  $('pkTabs').querySelectorAll('[data-pk]').forEach(b => b.onclick = () => { S.ck.tab = b.dataset.pk; S.ck.sel = null; S.ck.mv = ''; renderPackList(); });
   const on = $('pkTabs').querySelector('.on'); if (on && on.scrollIntoView) on.scrollIntoView({ inline: 'center', block: 'nearest' });
   const order = { wait: 0, rej: 1, in: 2, lorry: 3, camp: 4, home: 5 };
   const shown = all.filter(x => S.ck.tab === 'all' || x.st[1] === S.ck.tab)
@@ -986,8 +986,9 @@ function renderPackList() {
     const l = x.l, k = x.st[1];
     const mine = perDept[l.dept] || [l];
     const info = PK_INFO[k](l);
-    return `<div class="pk">
-      <div class="p1">${ICON.box}<b>${esc(l.dept)}</b><span class="sub">Item ${mine.indexOf(l) + 1} of ${mine.length}</span><span class="stt ${k}">${esc(k === 'lorry' ? x.st[0] : PK_TABS.find(t => t[0] === k)[1])}</span></div>
+    const pickable = S.ck.sel && bulkMoves(k).length;
+    return `<div class="pk${pickable && S.ck.sel.has(l.id) ? ' sel' : ''}" ${pickable ? `data-pick="${esc(l.id)}"` : ''}>
+      <div class="p1">${pickable ? `<input type="checkbox" class="pkck" ${S.ck.sel.has(l.id) ? 'checked' : ''} aria-label="Select">` : ''}${ICON.box}<b>${esc(l.dept)}</b><span class="sub">Item ${mine.indexOf(l) + 1} of ${mine.length}</span><span class="stt ${k}">${esc(k === 'lorry' ? x.st[0] : PK_TABS.find(t => t[0] === k)[1])}</span></div>
       <div class="p2"><div class="thumb${l.photo ? ' photo' : ''}" ${l.photo ? `data-photo="${esc(l.id)}"` : ''}>${l.photo ? thumbImg(l.id) : l.tag ? `<span class="tagchip ${esc(codeSite(l.tag))}">${esc(l.tag.split('-')[1])}</span><span style="margin-top:3px">${esc(codeSite(l.tag))}</span>` : ICON.box + 'No tag'}</div>
         <div class="grow"><div class="items">${esc(boxText(l))}</div>
         <div class="sub" style="margin-top:4px">${l.photo && l.tag ? `<span class="tagchip ${esc(codeSite(l.tag))}">${esc(l.tag)}</span> ` : ''}${esc(boxMeta(l))}${l.note ? ' · ' + esc(l.note) : ''}</div>
@@ -1001,9 +1002,108 @@ function renderPackList() {
   $('pkList').querySelectorAll('[data-undoin]').forEach(b => b.onclick = () => undoCheckIn(b.dataset.undoin));
   $('pkList').querySelectorAll('[data-open]').forEach(b => b.onclick = () => openSheet(b.dataset.open));
   wirePhotos($('pkList'));
+  renderBulk(shown);
   $('pkWalk').classList.toggle('hidden', !canQM());
 }
 $('cvWalk').onclick = () => { S.ck.back = 'counter'; openDrop(''); };
+/* ---------- Select several and move them (Admin and Quartermaster) ---------- */
+/** The moves offered for items in a stage. Loading and unloading still follow the lorry rules and are saved as manual scans. */
+function bulkMoves(k) {
+  if (!canQM()) return [];
+  return ({
+    wait: [['repack', 'To repack']],
+    rej: [['waiting', 'Back to Waiting']],
+    in: [['load', 'Load onto lorry…'], ['waiting', 'Back to Waiting'], ['repack', 'To repack']],
+    lorry: [['unload', 'Unload…'], ['back', 'Undo the load']],
+    camp: [['load', 'Load onto lorry (going home)…'], ['back', 'Undo the unload']],
+    home: [['back', 'Undo the unload']]
+  })[k] || [];
+}
+function renderBulk(shown) {
+  const k = S.ck.tab, moves = bulkMoves(k);
+  const top = $('pkSelTop');
+  top.classList.toggle('hidden', !moves.length);
+  if (!moves.length) { S.ck.sel = null; $('pkBar').classList.add('hidden'); return; }
+  // Shown = this tab after the department and search filters. A selection survives a filter change (so you can
+  // pick all of Kitchen, then all of Decor), but not a tab change, and drops items that left this stage.
+  const ids = shown.map(x => x.l.id);
+  const inTab = new Set(Object.values(S.lines).filter(l => lineStage(l)[1] === k).map(l => l.id));
+  if (S.ck.sel) [...S.ck.sel].forEach(id => { if (!inTab.has(id)) S.ck.sel.delete(id); });
+  const allOn = ids.length && ids.every(id => S.ck.sel && S.ck.sel.has(id));
+  const which = S.ck.dept ? ' ' + S.ck.dept : '';
+  top.innerHTML = S.ck.sel
+    ? `<button class="btn sm" id="pkSelAll" style="margin:0" ${allOn ? 'disabled' : ''}>Select all ${ids.length}${esc(which)}</button>
+       <button class="btn sm" id="pkSelNone" style="margin:0" ${S.ck.sel.size ? '' : 'disabled'}>Select none</button>
+       <button class="btn sm" id="pkSelX" style="margin:0">Done</button>`
+    : `<button class="btn sm" id="pkSelGo" style="margin:0">Select several</button><span class="sub">Move several at once. Normal loading stays with Scan.</span>`;
+  if ($('pkSelGo')) $('pkSelGo').onclick = () => { S.ck.sel = new Set(); S.ck.mv = ''; renderPackList(); };
+  if ($('pkSelX')) $('pkSelX').onclick = () => { S.ck.sel = null; S.ck.mv = ''; renderPackList(); };
+  if ($('pkSelAll')) $('pkSelAll').onclick = () => { ids.forEach(id => S.ck.sel.add(id)); renderPackList(); };
+  if ($('pkSelNone')) $('pkSelNone').onclick = () => { S.ck.sel = new Set(); S.ck.mv = ''; renderPackList(); };
+  $('pkList').querySelectorAll('[data-pick]').forEach(c => c.onclick = e => {
+    if (e.target.closest('button,.photo,[data-photo]')) return;
+    const id = c.dataset.pick; S.ck.sel.has(id) ? S.ck.sel.delete(id) : S.ck.sel.add(id); renderPackList();
+  });
+  const bar = $('pkBar'), n = S.ck.sel ? S.ck.sel.size : 0;
+  bar.classList.toggle('hidden', !n);
+  if (!n) return;
+  const mv = S.ck.mv || '';
+  const lines = [...S.ck.sel].map(id => S.lines[id]).filter(Boolean);
+  let form = '';
+  if (mv === 'load' || mv === 'unload') {
+    const home = k === 'camp';
+    const trips = Object.values(S.trips).filter(t => t.status === 'Open' && (mv === 'unload' || (home ? t.direction === 'Home' : t.direction === 'Out')));
+    if (!S.ck.trip || !trips.some(t => t.id === S.ck.trip)) S.ck.trip = (trips[0] || {}).id || '';
+    const t = S.trips[S.ck.trip];
+    const want = mv === 'load' ? (home ? lines[0].to : (S.counterAt || lines[0].from)) : (S.states[lines[0].tag] || {}).onTrip && S.trips[(S.states[lines[0].tag] || {}).onTrip] && S.trips[(S.states[lines[0].tag] || {}).onTrip].direction === 'Home' ? lines[0].returnTo : lines[0].to;
+    const stops = t ? t.route : [];
+    if (!S.ck.stop || stops.indexOf(S.ck.stop) < 0) S.ck.stop = stops.indexOf(want) >= 0 ? want : (stops[0] || '');
+    form = trips.length ? `<label>Lorry</label><select id="pkTrip">${trips.map(x => `<option value="${esc(x.id)}" ${x.id === S.ck.trip ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select>
+      <label>${mv === 'load' ? 'Loaded at' : 'Unloaded at'}</label><select id="pkStop">${stops.map(x => `<option value="${esc(x)}" ${x === S.ck.stop ? 'selected' : ''}>${esc(locName(x))}</option>`).join('')}</select>
+      <div class="acts2"><button class="btn" id="pkMvBack">‹ Back</button><button class="btn primary" id="pkMvGo">${mv === 'load' ? 'Load' : 'Unload'} ${n}</button></div>`
+      : `<p style="margin:8px 0 0;font-weight:400">No open lorry ${mv === 'load' ? (home ? 'going home' : 'going to camp') : ''}. Add one under Trips.</p><div class="acts2"><button class="btn" id="pkMvBack">‹ Back</button></div>`;
+  } else if (mv === 'repack') {
+    form = `<label>Reason the department sees</label><input id="pkWhy" maxlength="200" placeholder="e.g. Box is wet, repack it">
+      <div class="acts2"><button class="btn" id="pkMvBack">‹ Back</button><button class="btn primary" id="pkMvGo">Send ${n} to repack</button></div>`;
+  } else form = `<div class="acts2">${moves.map(m => `<button class="btn" data-mv="${m[0]}">${esc(m[1])}</button>`).join('')}</div>`;
+  const hidden = [...S.ck.sel].filter(id => ids.indexOf(id) < 0).length;
+  bar.innerHTML = `<div class="bt"><span class="grow">${n} selected${hidden ? `<span style="display:block;font-weight:400;font-size:12px;opacity:.85">${hidden} not shown by the filter</span>` : ''}</span><button class="btn sm" id="pkBarX" style="flex:none;margin:0">Clear</button></div>${form}<div id="pkBarMsg"></div>`;
+  $('pkBarX').onclick = () => { S.ck.sel = new Set(); S.ck.mv = ''; renderPackList(); };
+  bar.querySelectorAll('[data-mv]').forEach(b => b.onclick = () => {
+    const m = b.dataset.mv;
+    if (m === 'load' || m === 'unload' || m === 'repack') { S.ck.mv = m; renderPackList(); return; }
+    runBulk(m, lines);
+  });
+  if ($('pkMvBack')) $('pkMvBack').onclick = () => { S.ck.mv = ''; renderPackList(); };
+  if ($('pkTrip')) $('pkTrip').onchange = e => { S.ck.trip = e.target.value; S.ck.stop = ''; renderPackList(); };
+  if ($('pkStop')) $('pkStop').onchange = e => { S.ck.stop = e.target.value; };
+  if ($('pkMvGo')) $('pkMvGo').onclick = () => runBulk(mv, lines);
+}
+async function runBulk(mv, lines) {
+  const n = lines.length, name = { waiting: 'back to Waiting', repack: 'to repack', back: 'one step back', load: 'onto ' + ((S.trips[S.ck.trip] || {}).name || 'the lorry'), unload: 'off the lorry at ' + locName(S.ck.stop) }[mv];
+  const note = mv === 'load' || mv === 'unload' ? '\n\nSaved as manual scans with your name, and checked against the lorry rules like a scan. Each can be undone.'
+    : mv === 'waiting' ? '\n\nChecked-in items lose their tags. Take the tags off.' : mv === 'back' ? '\n\nEach item\'s newest load or unload is undone.' : '';
+  if (!await ask(`Move ${n} item${n > 1 ? 's' : ''} ${name}?${note}`, { ok: 'Move ' + n, cancel: 'Cancel' })) return;
+  const go = $('pkMvGo') || $('pkBar').querySelector('[data-mv]'); if (go) go.disabled = true;
+  let done = 0; const failed = [];
+  try {
+    if (mv === 'load' || mv === 'unload') {
+      const scans = lines.filter(l => l.tag).map(l => ({ id: uid(), trip: S.ck.trip, code: l.tag, action: mv === 'load' ? 'Load' : 'Unload', stop: S.ck.stop, manual: true, at: Date.now() }));
+      for (let i = 0; i < scans.length; i += 100) {
+        const r = await post('submitScans', scans.slice(i, i + 100));
+        r.results.forEach((x, j) => { const sc = scans[i + j]; if (x.result === 'Refused') failed.push(sc.code + ': ' + x.message); else done++; });
+      }
+    } else {
+      const r = await post('bulkStage', { ids: lines.map(l => l.id), to: mv, reason: $('pkWhy') ? $('pkWhy').value.trim() : '' });
+      r.results.forEach(x => { if (x.ok) done++; else { const l = S.lines[x.id] || {}; failed.push((l.tag || l.dept || x.id) + ': ' + x.message); } });
+    }
+  } catch (e) { toast(e.code === 'NETWORK' ? 'Moving needs signal.' : e.message); if (go) go.disabled = false; return; }
+  S.ck.sel = new Set(); S.ck.mv = '';
+  await refresh(true); renderPackList();
+  if (failed.length) await ask(`${done} moved. ${failed.length} could not be moved:\n\n${failed.slice(0, 15).join('\n')}${failed.length > 15 ? '\n…and ' + (failed.length - 15) + ' more' : ''}`, { ok: 'OK', cancel: '' });
+  else toast(`${done} moved.`);
+}
+
 /** Admin and Quartermaster: put a checked-in item back to Waiting and free its tag. */
 async function undoCheckIn(id) {
   const l = S.lines[id]; if (!l) return;
@@ -1417,7 +1517,7 @@ async function loadLkHistory(code, el) {
   const word = x => (x.action === 'Load' ? 'Loaded at ' : 'Unloaded at ') + x.stopName;
   box.innerHTML = `<div class="lkgrp">History</div>` + (h.length ? `<ul class="lkhist">${h.map(x => `<li class="${x.undone ? 'undone' : ''}${x.result === 'Refused' ? ' refused' : ''}">
       <span class="grow"><span class="what"><b>${esc(word(x))}</b> · ${esc(x.tripName)}${x.result === 'Refused' ? ' · refused' : x.override || x.result === 'Flag' ? ' · flagged' : ''}</span>
-      <div class="sub"><span class="what">${esc(x.by)} · ${dayTime(x.at)}</span>${x.undone ? `<br>Undone by ${esc(x.undoneBy)} · ${dayTime(x.undoneAt)}` : ''}</div></span>
+      <div class="sub"><span class="what">${x.manual ? 'Manual by ' : ''}${esc(x.by)} · ${dayTime(x.at)}</span>${x.undone ? `<br>Undone by ${esc(x.undoneBy)} · ${dayTime(x.undoneAt)}` : ''}</div></span>
       ${x.canUndo ? `<button class="btn sm" data-undo="${esc(x.id)}">Undo</button>` : ''}</li>`).join('')}</ul>`
     : '<p class="sub" style="margin:4px 0 0">Not loaded on any lorry yet.</p>');
   box.querySelectorAll('[data-undo]').forEach(b => b.onclick = () => {
@@ -2009,9 +2109,10 @@ $('tgScan').onclick = () => {
   });
 };
 function stopTagCam() { if (Cam.videoId === 'video6') Cam.stop(); $('tgCamBox').classList.add('hidden'); $('tgScan').textContent = 'Scan'; }
-function updSel() { $('tgQueueSel').disabled = !T.sel.size; $('tgQueueSel').textContent = T.sel.size ? `Add ${T.sel.size} to print queue` : 'Add to print queue'; }
+function updSel() { $('tgSelNone').classList.toggle('hidden', !T.sel.size); $('tgQueueSel').disabled = !T.sel.size; $('tgQueueSel').textContent = T.sel.size ? `Add ${T.sel.size} to print queue` : 'Add to print queue'; }
 ['tgQ', 'tgFSite', 'tgFSize', 'tgFStatus', 'tgFUnp', 'tgFDept'].forEach(id => { $(id).oninput = $(id).onchange = () => { T.limit = 50; renderReg(); }; });
 $('tgSelAll').onclick = () => { regFiltered().forEach(t => T.sel.add(t.Tag_Code)); renderReg(); };
+$('tgSelNone').onclick = () => { T.sel.clear(); renderReg(); };
 $('tgQueueSel').onclick = () => { addToQueue(Array.from(T.sel)); T.sel.clear(); renderReg(); };
 function openTagEdit(code) {
   const t = tagByCode(code); if (!t) return;
