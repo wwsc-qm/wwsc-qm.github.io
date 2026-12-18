@@ -2213,16 +2213,19 @@ function renderBack() {
   const keep = $('bkSite').value;
   $('bkSite').innerHTML = T.settings.sites.map(s => `<option value="${esc(s.prefix)}">${esc(s.name)}</option>`).join('');
   if (keep) $('bkSite').value = keep;
-  $('bkPrev').innerHTML = ''; $('bkPrev').appendChild(backSticker($('bkSite').value, $('bkSize').value));
+  const d = $('bkDept').value;
+  $('bkDept').innerHTML = '<option value="">Leave blank: write it by hand</option>' + ((S.boot && S.boot.depts) || []).map(x => `<option>${esc(x)}</option>`).join('');
+  $('bkDept').value = d;
+  $('bkPrev').innerHTML = ''; $('bkPrev').appendChild(backSticker($('bkSite').value, $('bkSize').value, $('bkDept').value));
 }
-$('bkSite').onchange = renderBack; $('bkSize').onchange = renderBack;
+$('bkSite').onchange = renderBack; $('bkSize').onchange = renderBack; $('bkDept').onchange = renderBack;
 $('bkPrint').onclick = () => {
   const n = Math.floor(+$('bkQty').value) || 0;
   if (n < 1 || n > 200) { msg('bkMsg', 'Choose between 1 and 200.'); return; }
   msg('bkMsg', '');
   setPage($('bkSize').value);
   const area = $('print-area'); area.innerHTML = '';
-  for (let i = 0; i < n; i++) area.appendChild(backSticker($('bkSite').value, $('bkSize').value));
+  for (let i = 0; i < n; i++) area.appendChild(backSticker($('bkSite').value, $('bkSize').value, $('bkDept').value));
   setTimeout(() => window.print(), 300);
 };
 
@@ -2247,14 +2250,14 @@ function sticker(code) {
   if (window.QRCode) new QRCode(q, { text: code, width: 256, height: 256, correctLevel: QRCode.CorrectLevel.M });
   return el;
 }
-function backSticker(prefix, size) {
+function backSticker(prefix, size, dept) {
   const s = (T.settings ? T.settings.sites : []).find(x => x.prefix === prefix) || { name: prefix, zones: [] };
   const el = document.createElement('div');
   el.className = `stk bk stk-${size} bk-${size}`;
   const zones = s.zones.length ? s.zones : ['________________'];
   const lines = Math.max(1, (size === 'A' ? 4 : 3) - Math.max(0, zones.length - 3));
   el.innerHTML = `${stickerTitle(s.name, size, true)}
-    <div class="fld"><span class="lbl">Dept</span><span class="ln"></span></div>
+    <div class="fld"><span class="lbl">Dept</span>${dept ? `<span class="dv">${esc(dept)}</span>` : '<span class="ln"></span>'}</div>
     <div class="zones"><span class="lbl">Zone</span>${zones.map(z => `<span class="z"><span class="bx"></span>${esc(z)}</span>`).join('')}</div>
     <div class="items"><div class="fld"><span class="lbl">Item</span><span class="ln"></span></div>${'<span class="ln"></span>'.repeat(lines - 1)}</div>`;
   return el;

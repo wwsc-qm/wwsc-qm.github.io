@@ -319,6 +319,7 @@
   .bk .lbl{font-weight:700}
   .bk .ln{border-bottom:0.3mm solid #000;flex:1}
   .bk .fld{display:flex;align-items:flex-end;gap:1.5mm}
+  .bk .dv{flex:1;border-bottom:0.3mm solid #000;font-weight:800;white-space:nowrap;overflow:hidden;line-height:1;padding-bottom:0.3mm}.bk-A .dv{font-size:3.6mm}.bk-B .dv{font-size:2.6mm}
   .bk .zones{display:flex;flex-direction:column}
   .bk .z{display:flex;align-items:center;white-space:nowrap;overflow:hidden}
   .bk .bx{flex:none;border:0.35mm solid #000;display:inline-block}
@@ -1040,12 +1041,14 @@
     <div id="tgBack" class="hidden">
       <div class="card">
         <h2>Back stickers</h2>
-        <p class="muted" style="margin-top:-4px">For the back of each tag: Dept, a tick box for each zone, and Item, written with a marker. They carry no code, so print any number. Zones come from Settings.</p>
+        <p class="muted" style="margin-top:-4px">For the back of each tag: Dept (printed, or written by hand), a tick box for each zone, and Item, written with a marker. They carry no code, so print any number. Zones come from Settings.</p>
         <div class="row">
           <div><label class="f" for="bkSite">Camp site</label><select id="bkSite"></select></div>
           <div><label class="f" for="bkSize">Tag size</label><select id="bkSize"><option value="A">Tag A (50 mm)</option><option value="B">Tag B (29 mm)</option></select></div>
           <div><label class="f" for="bkQty">How many</label><input id="bkQty" type="number" min="1" max="200" value="10"></div>
         </div>
+        <label class="f" for="bkDept" style="margin-top:10px">Department</label>
+        <select id="bkDept"><option value="">Leave blank: write it by hand</option></select>
         <button class="btn primary big" id="bkPrint" style="margin-top:12px">Print back stickers</button>
         <div id="bkMsg"></div>
         <div class="preview" id="bkPrev"></div>
